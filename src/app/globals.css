@@ -210,9 +210,8 @@ button.summary-card{width:100%;text-align:left;color:inherit}button.summary-card
 .login-card { border-top: 4px solid #225ea8; }
 
 .preview-table .pending-process-row {
-  background: var(--process-color);
-  color: #111;
-  color: contrast-color(var(--process-color));
+  background-color: color-mix(in srgb, var(--process-color) 5%, white);
+  color: var(--ink);
 }
 .preview-table .pending-process-row :is(small, a) { color: inherit; }
 .preview-table .pending-process-row a { text-decoration: underline; }
