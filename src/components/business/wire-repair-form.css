@@ -1,0 +1,47 @@
+.wire-repair-screen {
+  min-height: 100vh;
+  background: #e5eff8;
+  color: #14243a;
+  font: 500 16px/1.5 "Yu Gothic UI", Meiryo, sans-serif;
+}
+.wire-repair-screen nav {display:flex;align-items:center;gap:clamp(18px,3vw,56px);padding:12px 2.4vw;background:#18375a;color:white;}
+.wire-repair-screen nav b {padding-right:3vw;border-right:1px solid #aec4dc;font-size:24px;line-height:1;}
+.wire-repair-screen nav a,.wire-repair-screen nav button {background:none;border:0;color:white;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;}
+.wire-repair-screen nav a:hover,.wire-repair-screen nav button:hover {text-decoration:underline;}
+.repair-sheet {max-width:1560px;margin:18px auto;padding:18px 24px 22px;width:calc(100% - 32px);background:#fff;border:1px solid #a1b5c9;border-radius:12px;box-shadow:0 5px 18px #1a39541a;}
+.repair-sheet .repair-title,.repair-job>header,.repair-sheet footer {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.repair-title h2 {margin:0;font-size:clamp(24px,2.3vw,36px);font-weight:750;letter-spacing:0;color:#111e31;}
+.repair-title button,.repair-remove,.repair-job>header button {border:0;background:none;color:#3b536f;cursor:pointer;}
+.repair-title button {font-size:32px;line-height:1;padding:4px 8px;}
+.repair-sheet fieldset {padding:0;margin:0;border:0;min-width:0;}
+.repair-job {margin:16px 0 0;border:1px solid #9db5ce;border-radius:8px;overflow:hidden;}
+.repair-job>header {background:#c8def6;padding:7px 18px;border-bottom:1px solid #a3c2e4;}
+.repair-job h3 {margin:0;font-size:22px;font-weight:700;}
+.repair-job>header button {font:inherit;font-size:14px;text-decoration:underline;}
+.repair-job-body {padding:16px 18px;}
+.repair-conditions {display:grid;grid-template-columns:1fr 1.22fr 1fr;gap:12px 24px;margin-bottom:16px;}
+.repair-conditions label {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:12px;align-items:center;font-size:16px;font-weight:700;margin:0;}
+.repair-sheet input:not([type=checkbox]),.repair-sheet select {width:100%;min-width:0;height:38px;border:1px solid #879cb3;border-radius:5px;background:white;color:#152b42;padding:4px 9px;font:inherit;font-weight:500;}
+.repair-sheet input[type=checkbox] {width:18px;height:18px;accent-color:#075cc6;}
+.repair-night span {display:flex;align-items:center;gap:5px;font-weight:500;}
+.repair-detail {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 18px;padding:8px 0;border-bottom:1px solid #d9e2ef;font-size:14px;}
+.repair-sheet :focus-visible {outline:3px solid #2073c8;outline-offset:2px;}
+.repair-items {width:100%;border-collapse:separate;border-spacing:0;border:1px solid #a6b7c8;border-radius:5px;overflow:hidden;table-layout:fixed;margin-bottom:12px;}
+.repair-items th,.repair-items td {text-align:left;padding:7px 12px;border-right:1px solid #b6c4d3;}
+.repair-items th {background:#e4eaf1;font-size:17px;font-weight:700;}
+.repair-items th:first-child {width:34%;}
+.repair-items th:nth-child(2) {width:38%;}
+.repair-items td {border-top:1px solid #bdcad8;}
+.repair-items :is(th,td):last-child {border-right:0;}
+.repair-quantity {display:flex;align-items:center;gap:10px;}
+.repair-quantity input {max-width:80%;}
+.repair-remove {margin-left:auto;font-size:19px;}
+.repair-sheet .repair-action {font:inherit;font-weight:700;padding:6px 15px;background:white;color:#0759bf;border:1.5px solid #0963cb;border-radius:6px;cursor:pointer;}
+.repair-sheet .repair-action.primary {color:white;background:#075cc6;}
+.repair-sheet .repair-action:hover {box-shadow:inset 0 0 0 2px #3475b955;}
+.repair-sheet .repair-action:disabled {opacity:.55;cursor:default;}
+.repair-sheet footer {padding-top:18px;justify-content:flex-end;}
+.repair-sheet footer button {min-width:100px;}
+.repair-sheet footer button:first-child {margin-right:auto;}
+@media(max-width:1100px){.repair-conditions label{grid-template-columns:1fr;gap:3px;}.repair-conditions{gap:8px 16px;}}
+@media(max-width:650px){.wire-repair-screen nav{flex-wrap:wrap;font-size:14px;}.repair-sheet{width:98%;padding:10px;}.repair-conditions{grid-template-columns:1fr 1fr;}.repair-job-body{padding:10px;}.repair-sheet footer{flex-wrap:wrap;}.repair-items th,.repair-items td{padding:5px;}}

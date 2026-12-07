@@ -21,7 +21,7 @@ export type Product = { plateWidthMm?:number|null;plateLengthMm?:number|null; ar
 export type BomCategory = { id: string; name: string; kind: "plate" | "part"; active: boolean };
 export type BomName = { id: string; categoryId: string; name: string; active: boolean };
 export type BomItem = { individualWidth?:boolean;individualLength?:boolean; widthMm?:number|null; lengthMm?:number|null; categoryId?: string; id: string; productId: string; name: string; kind: "plate" | "part"; quantity: number; notes: string; processes: ProcessCode[]; archived: boolean };
-export type Part = { scope?: "part" | "mold"; bomId?: string; processes?: ProcessCode[]; archived?: boolean; id: string; productId: string; name: string; quantity: number; drawingNumber: string };
+export type Part = { repairItems?: import("./wire-repairs.ts").RepairItem[]; scope?: "part" | "mold" | "repair"; bomId?: string; processes?: ProcessCode[]; archived?: boolean; id: string; productId: string; name: string; quantity: number; drawingNumber: string };
 export type Equipment = { active?: boolean; id: string; name: string; process: ProcessCode };
 export type Worker = { role?: "admin" | "operator"; active?: boolean; id: string; name: string };
 export type Task = {
@@ -211,10 +211,10 @@ export function taskConflicts(tasks: Task[]): [string, string][] {
 }
 
 
-export function placeAtRequestedStart(task: Task, calendar: PlanData["calendar"], startStepMinutes:1|30=1): Task {
+export function placeAtRequestedStart(task: Task, calendar: PlanData["calendar"], startStepMinutes:1|30=1, occupied: Segment[] = []): Task {
   if (!validDuration(task.process,task.duration)) throw new Error("所要時間・日数を正しく入力してください（時間は30分単位）。");
   const startMs = new Date(task.earliestStart).getTime();
   if (!Number.isFinite(startMs)) throw new Error("開始日時を入力してください。");
-  const segments = allocate(task, startMs, calendar, [], startStepMinutes);
+  const segments = allocate(task, startMs, calendar, occupied, startStepMinutes);
   return { ...task, plannedStart: segments[0].start, plannedEnd: segments.at(-1)!.end, segments };
 }
