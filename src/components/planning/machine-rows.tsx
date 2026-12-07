@@ -7,10 +7,7 @@ import { canMoveTask } from "@/domain/reorder-tasks";
 import { ganttRows } from "@/domain/gantt-rows";
 import { BREAKS, processCatalog, dateTimeLabel, type PlanData, type Task } from "@/domain/planning";
 
-export const barColors: Record<string, string> = {
-  machining: "#f3c63f", grinding: "#34bd7c", wire: "#43a9e9",
-  assembly: "#af91ea", trial: "#f28b50",
-};
+import { barColors } from "./process-colors";
 
 export default function MachineRows({fullEquipment,tasks,data,days,dayWidth,timelineWidth,windowStart,windowEnd,selectedId,conflicts,basePath,onFilter,onSelect,onList,canReorder,draggedId,onDrag,onMove,emptyEquipmentId,onMachineMove}:{fullEquipment:Set<string>;tasks:Task[];data:PlanData;days:string[];dayWidth:number;timelineWidth:number;windowStart:number;windowEnd:number;selectedId:string|null;conflicts:Set<string>;basePath:string;onFilter:(process:string,machine:string)=>void;onSelect:(id:string)=>void;onList:(ids:string[])=>void;canReorder:boolean;draggedId:string|null;onDrag:(id:string|null)=>void;onMove:(sourceId:string,start:string)=>void;emptyEquipmentId?:string;onMachineMove:(id:string,equipmentId:string,start:string)=>void}){
  const [dropTarget,setDropTarget]=useState<{row:string;left:number}|null>(null);

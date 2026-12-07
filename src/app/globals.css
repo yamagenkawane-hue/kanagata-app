@@ -208,3 +208,11 @@ button.summary-card{width:100%;text-align:left;color:inherit}button.summary-card
   padding: 10px; background: #f2f6fa; font-size: 13px; font-weight: 400; overflow-wrap: anywhere;
 }
 .login-card { border-top: 4px solid #225ea8; }
+
+.preview-table .pending-process-row {
+  background: var(--process-color);
+  color: #111;
+  color: contrast-color(var(--process-color));
+}
+.preview-table .pending-process-row :is(small, a) { color: inherit; }
+.preview-table .pending-process-row a { text-decoration: underline; }
