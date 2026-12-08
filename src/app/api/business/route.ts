@@ -26,16 +26,16 @@ export async function POST(request:Request){
   if(input.operation==="master"){
    if(!input.entity || !Object.hasOwn(masterSchemas,input.entity))throw new BusinessError("操作対象が不正です");
    const entity=input.entity as keyof typeof masterSchemas; let payload=masterSchemas[entity].parse(input.payload);
-   if(entity==="bom"&&(Object.hasOwn(payload,"individualWidth")||Object.hasOwn(payload,"individualLength"))){
-    const schema=await context.client.from("bom_items").select("individual_width,individual_length").limit(0);
+   if(context.hosted&&entity==="bom"&&(Object.hasOwn(payload,"individualWidth")||Object.hasOwn(payload,"individualLength"))){
+    const schema=await context.hosted.from("bom_items").select("individual_width,individual_length").limit(0);
     if(schema.error)throw new BusinessError("プレート共通サイズのDB設定が必要です。202610210003_common_plate_size.sql を実行してください。",503);
    }
-   if(entity==="estimates"||(entity==="bom"&&(Object.hasOwn(payload,"widthMm")||Object.hasOwn(payload,"lengthMm")))){
-    const schema=entity==="estimates"?await context.client.from("estimate_settings").select("id").limit(0):await context.client.from("bom_items").select("width_mm,length_mm").limit(0);
+   if(context.hosted&&(entity==="estimates"||(entity==="bom"&&(Object.hasOwn(payload,"widthMm")||Object.hasOwn(payload,"lengthMm"))))){
+    const schema=entity==="estimates"?await context.hosted.from("estimate_settings").select("id").limit(0):await context.hosted.from("bom_items").select("width_mm,length_mm").limit(0);
     if(schema.error)throw new BusinessError("プレート概算のDB設定が必要です。202610210002_plate_estimates.sql を実行してください。",503);
    }
-   if(entity==="process"){
-    const schema=await context.client.from("process_definitions").select("code").limit(0);
+   if(context.hosted&&entity==="process"){
+    const schema=await context.hosted.from("process_definitions").select("code").limit(0);
     if(schema.error){
      if(["PGRST205","PGRST204","42P01"].includes(schema.error.code))throw new BusinessError("工程追加のDB設定が必要です。SupabaseのSQL Editorで 202610080001_custom_processes.sql を実行してください。",503);
      throw new BusinessError("工程のDB設定を確認できませんでした。接続を確認してください。",503);
@@ -53,8 +53,8 @@ export async function POST(request:Request){
    rpc="manage_entity";args={entity,payload,expected:input.expected};
   }else if(input.operation==="plan"){
    const payload=planSchema.parse(input.payload);
-   if(payload.tasks.some(task=>!task.equipmentId && (task.process==="assembly"||task.process==="trial"))){
-    const schema=await context.client.from("tasks").select("press_no").limit(0);
+   if(context.hosted&&payload.tasks.some(task=>!task.equipmentId && (task.process==="assembly"||task.process==="trial"))){
+    const schema=await context.hosted.from("tasks").select("press_no").limit(0);
     if(schema.error?.code==="42703"||schema.error?.code==="PGRST204")throw new BusinessError("型組・トライのDB設定が未完了です。SupabaseのSQL Editorで 202610050005_press_no.sql を実行し、画面を再読み込みしてください。",503);
     if(schema.error)throw new BusinessError("型組・トライのDB設定を確認できませんでした。接続を確認してください。",503);
    }

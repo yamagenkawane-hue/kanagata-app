@@ -1,3 +1,4 @@
+import {localLogin} from "@/lib/postgres/auth";
 import { NextResponse } from "next/server";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { supabaseConfig } from "@/lib/supabase/config";
@@ -11,6 +12,10 @@ export async function POST(request: Request) {
     const userId = userIdSchema.safeParse(body?.userId);
     if (!userId.success || typeof body.password !== "string" || !body.password || body.password.length > 1024) return NextResponse.json({ error: "ユーザーIDとパスワードを確認してください。" }, { status: 400 });
     if(isDemoAdminLogin(userId.data,body.password))return NextResponse.json({ok:true,demo:true},{headers:{"Cache-Control":"no-store"}});
+    if(process.env.DATABASE_URL){
+      const ok=await localLogin(loginEmail(userId.data),body.password,new URL(request.url).protocol==="https:");
+      return NextResponse.json(ok?{ok:true}:{error:"ユーザーIDまたはパスワードを確認してください。"},{status:ok?200:401,headers:{"Cache-Control":"no-store"}});
+    }
     if (!supabaseConfig()) return NextResponse.json({ error: "SupabaseのURLとPublishable keyを.env.localに設定してください。" }, { status: 503 });
     const client = await createSupabaseServer(true);
     const { error } = await client.auth.signInWithPassword({ email: loginEmail(userId.data), password: body.password });

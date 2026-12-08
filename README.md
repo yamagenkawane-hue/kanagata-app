@@ -1,11 +1,13 @@
 # 金型生産管理システム（kanagata-app）
 
-Next.js 16.4.5 / React 19 / TypeScript strict / Supabase。PCで約10名の利用を想定する。
+Next.js 16.4.5 / React 19 / TypeScript strict / PostgreSQL。PCで約10名の利用を想定する。
 最新仕様・設定手順・確認状態は[最新仕様と実装状況](docs/最新仕様と実装状況_2026-10-05_名称リスト.md)、変更履歴は[docs一覧](docs/README.md)を参照する。
 
 ## 起動
 
-現在のPCでの試験運用は `npm run pilot` で起動する（127.0.0.1:3000、本番ビルド後に開始）。準備状況は `/workspace/readiness` で確認できる。起動・試験手順と既知の制約は[テスト運用ガイド](docs/テスト運用ガイド_2026-11-13.md)を参照する。
+現在のPCでのPostgreSQL試験運用は `scripts/start-postgres-pilot.ps1` で起動する（127.0.0.1:3100）。接続・起動・データ照合は[PostgreSQL移行手順](docs/PostgreSQL移行.md)を参照する。
+
+従来環境は `npm run pilot` で起動する（127.0.0.1:3000、本番ビルド後に開始）。準備状況は `/workspace/readiness` で確認できる。起動・試験手順と既知の制約は[テスト運用ガイド](docs/テスト運用ガイド_2026-11-13.md)を参照する。
 
 Node.js 26系を使用する。package.jsonのenginesは26系を指定し、.nvmrc・.node-versionは26.13.0を指定している。
 
@@ -27,7 +29,7 @@ DB業務画面は`/workspace`、デモは`/demo`。デモだけが架空デー�
 - DB読取・保存API、管理者／担当者権限、数量上限・更新競合・監査ログ。
 - 工程管理（機械の登録・編集・使用停止）、ユーザーIDによる利用者登録。
 
-## Supabase設定
+## 移行前環境のSupabase設定
 
 `.env.local`にプロジェクトURL・Publishable key・サーバー専用Secret keyを設定する。環境変数と実接続キーはGitに含めない。
 新規DBでは`supabase/migrations`の初期・BOM・ログインユーザー登録・BOM区分準備・名称リスト管理の5つのSQLを順番に1回適用する。適用済みファイルを再実行しない。具体的手順は最新仕様文書を参照する。

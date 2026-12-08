@@ -1,3 +1,4 @@
+import {registerLocalUser} from "@/lib/postgres/auth";
 import { NextResponse } from "next/server";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { businessContext, BusinessError } from "@/lib/business/server";
@@ -18,6 +19,10 @@ export async function POST(request: Request) {
       if (context.role !== "admin") throw new BusinessError("管理者のみ登録できます", 403);
       actor = context.userId;
       if (!input.expected) throw new BusinessError("画面を再読み込みしてください");
+    }
+    if(process.env.DATABASE_URL){
+      try{await registerLocalUser(input,actor);}catch(cause){const code=(cause as {code?:string}).code;if(code==="23505")throw new BusinessError("このユーザーIDは登録済みです",409);if(code==="42501"||code==="PT409"||code==="40001")throw new BusinessError("登録権限または更新状態を確認してください",code==="42501"?403:409);throw new BusinessError("登録できませんでした。パスワードはUTF-8で72バイト以内にしてください。",400);}
+      return NextResponse.json({ok:true},{headers:{"Cache-Control":"no-store"}});
     }
     const admin = createSupabaseAdmin();
     if (!actor) {
