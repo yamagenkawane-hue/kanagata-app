@@ -1,0 +1,170 @@
+/* The dialog is its own scroll area. Keep the selected range and scroll position behind it. */
+body:has(.summary-dialog[open]) { overflow: hidden; }
+.summary-dialog {
+  --tint: #ddecff;
+  --accent: #0756de;
+  --gap: clamp(18px, 1.75vw, 34px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  width: min(92vw, 1720px);
+  max-width: none;
+  max-height: none;
+  color: #101b34;
+  background: white;
+  border-radius: 18px;
+  box-shadow: 0 18px 64px #09204440;
+  font-size: clamp(16px, 1.15vw, 22px);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.summary-dialog::backdrop { background: #0c224b52; }
+.summary-dialog[data-status="pending"] { --accent: #a55a00; --tint: #fff0cf; }
+.summary-dialog[data-status="completed"] { --accent: #007449; --tint: #d7f8e8; }
+.summary-dialog[data-status="overdue"] { --accent: #c61d31; --tint: #ffe2e7; }
+.summary-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: var(--gap);
+  max-height: 88dvh;
+}
+.summary-content > header {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 1em;
+  padding-bottom: 1.05em;
+  border-bottom: 1px solid #c9daef;
+}
+.summary-symbol {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.85em;
+  aspect-ratio: 1;
+  border-radius: .4em;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 2em;
+}
+.summary-content h2 {
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  flex-wrap: wrap;
+  margin: 0;
+  font-size: clamp(26px, 2.1vw, 40px);
+  line-height: 1.25;
+  font-weight: 750;
+  letter-spacing: .01em;
+}
+.summary-content h2 span {
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 99px;
+  font-size: .64em;
+  padding: .2em .8em;
+}
+.summary-content header p { margin: .4em 0 0; font-size: .92em; color: #52627b; }
+.summary-content header button {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  width: 42px;
+  height: 42px;
+  color: #415370;
+  border-radius: 8px;
+  font: 400 36px/1 Arial, sans-serif;
+}
+.summary-content header button:hover { color: #0045b8; background: #e7f1ff; }
+.summary-content :is(a,button):focus-visible { outline: 3px solid #2971e5; outline-offset: -3px; }
+.summary-scroll { overflow: auto; overscroll-behavior: contain; border-radius: 10px; }
+.summary-empty { text-align: center; padding: 2em; color: #4a5e79; background: #f4f8ff; }
+
+.summary-molds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(12px, 1.1vw, 22px);
+}
+.summary-mold {
+  display: grid;
+  grid-template-columns: 36% minmax(0, 1fr);
+  gap: 1em;
+  align-items: center;
+  border: 1px solid #bfd5ef;
+  border-radius: 12px;
+  padding: 1em;
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+.summary-mold:hover { background: #f6faff; border-color: #669cf0; }
+.summary-mold h3, .summary-tasks a {
+  font-weight: 700;
+  color: #004ed3;
+  text-decoration: underline;
+  text-decoration-color: #9fbff8;
+  text-underline-offset: .17em;
+}
+.summary-mold h3 { display: flex; align-items: center; gap: .2em; font-size: 1.2em; margin: 0 0 .7em; }
+.summary-mold h3 svg { flex: none; font-size: .8em; }
+.summary-mold dl { display: grid; grid-template-columns: auto 1fr; gap: .42em .9em; align-items: baseline; }
+.summary-mold dt { color: #475b78; font-size: .9em; font-weight: 600; }
+.summary-mold dd { font-weight: 650; }
+
+.summary-tasks { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; }
+.summary-tasks :is(th,td) { padding: .75em clamp(10px, 1.4vw, 28px); vertical-align: middle; }
+.summary-tasks th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: #152f56;
+  background: #d7ebff;
+  font-weight: 700;
+  white-space: nowrap;
+  text-align: left;
+}
+.summary-tasks td { border-bottom: 1px solid #d2dfef; }
+.summary-tasks :is(td,th):last-child { text-align: center; width: 1%; }
+.summary-tasks :is(td,th):first-child { width: 27%; overflow-wrap: anywhere; }
+.summary-tasks td:nth-child(2) { width: 20%; overflow-wrap: anywhere; }
+.summary-dialog:is([data-status="overdue"], [data-status="pending"]) tbody tr {
+  background: color-mix(in srgb, var(--process-color) 5%, white);
+}
+.summary-tasks tbody tr:hover td { background-color: #1261d809; }
+.summary-tasks td > span:not(.summary-due) { display: block; margin-top: .15em; font-size: .94em; }
+.summary-tasks td:nth-child(2) > span { color: #49607c; padding-left: 1.3em; }
+.summary-process::before {
+  content: "";
+  width: .75em;
+  height: .75em;
+  display: inline-block;
+  border-radius: 50%;
+  margin-right: .46em;
+  background: var(--process-color);
+}
+.summary-time, .summary-due, .summary-tasks button {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-weight: 600;
+  gap: .45em;
+}
+.summary-time { display: flex; gap: .8em; }
+.summary-time > span { display: inline-flex; align-items: center; justify-content: flex-end; width: 3.5em; gap: .25em; color: #52627b; }
+.summary-actual, .summary-actual > span { color: #007346; font-weight: 700; }
+.summary-dialog[data-status="overdue"] .summary-due { color: #bb182b; font-weight: 750; }
+.summary-due svg { font-size: 1.2em; }
+.summary-tasks button { color: #0654dc; border: 1px solid #2772ed; border-radius: 7px; padding: .38em .85em; background: white; }
+.summary-tasks button:hover { background: #0654dc; color: white; }
+.summary-tasks a:hover { text-decoration-color: currentColor; }
+
+@media (max-width: 1279px) {
+  .summary-molds { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .summary-tasks :is(th,td) { padding-inline: 10px; }
+  .summary-time { gap: .45em; }
+}
+@media (max-width: 800px) {
+  .summary-molds { grid-template-columns: minmax(0,1fr); }
+}

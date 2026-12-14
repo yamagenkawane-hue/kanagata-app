@@ -1,18 +1,126 @@
 "use client";
-import Link from "next/link";
-import type { CSSProperties } from "react";
-import { barColors } from "./process-colors";
-import {jobDueDate, pastDue, repairMoldNames} from "@/domain/wire-repairs";
-import {processCatalog,dateTimeLabel,type PlanData} from "@/domain/planning";
 
-export default function DashboardDetails({title,data,basePath,onClose,onSelect}:{title:string;data:PlanData;basePath:string;onClose:()=>void;onSelect:(id:string)=>void}){
- const products=data.products.filter(product=>data.tasks.some(task=>data.parts.some(part=>part.id===task.partId&&part.productId===product.id)));
- const tasks=data.tasks.filter(task=>title==="未着手の工程"?task.status==="pending":title==="完了した工程"?task.status==="completed":(()=>{const part=data.parts.find(part=>part.id===task.partId);const product=data.products.find(product=>product.id===part?.productId);return part&&pastDue(task.plannedEnd,jobDueDate(part,product));})());
- const processes=processCatalog(data);
- const isMolds=title==="計画中の金型";
- const showProcessColor = title === "未着手の工程" || title === "納期超過の予定";
- const lateParts=title==="納期超過の予定"?new Set(tasks.map(task=>task.partId)).size:0;
- return <div className="modal-overlay" onClick={onClose} onKeyDown={event=>{if(event.key==="Escape")onClose();}}><section className="modal wide-modal" role="dialog" aria-modal="true" aria-label={`${title}の一覧`} onClick={event=>event.stopPropagation()}><div className="panel-header"><h2>{title}</h2><button autoFocus className="icon-button" aria-label="一覧を閉じる" onClick={onClose}>×</button></div><p className="help-text">{isMolds?`${products.length}件の金型`:title==="納期超過の予定"?`${lateParts}パーツ／${tasks.length}工程`:`${tasks.length}工程`}を表示しています。ガントの検索・表示期間に関係なく全件が対象です。</p><div className="preview-table">{isMolds?<table><thead><tr><th>金型名</th><th>会社名</th><th>納期</th><th>工程数</th></tr></thead><tbody>{products.map(product=><tr key={product.id}><td><Link href={`${basePath}/mold-details/${product.id}`}>{product.name}</Link></td><td>{product.customer||"未登録"}</td><td>{product.dueDate.replaceAll("-","/")}</td><td>{data.tasks.filter(task=>data.parts.some(part=>part.id===task.partId&&part.productId===product.id)).length}</td></tr>)}</tbody></table>:<table><thead><tr><th>金型／パーツ</th><th>工程／機械</th><th>予定</th><th>納期</th><th>操作</th></tr></thead><tbody>{[...tasks].sort((a,b)=>Date.parse(a.plannedStart)-Date.parse(b.plannedStart)).map(task=>{const part=data.parts.find(part=>part.id===task.partId)!;const product=data.products.find(product=>product.id===part.productId)!;const process=processes.find(item=>item.code===task.process);
- const background=showProcessColor&&process?(barColors[process.code]??process.color):undefined;
- return <tr key={task.id} className={background?"process-tinted-row":undefined} style={background?{"--process-color":background} as CSSProperties:undefined}><td>{product?<Link href={`${basePath}/mold-details/${product.id}`}>{product.name}</Link>:repairMoldNames(part)}<small>{part.name}</small></td><td>{process?.name}<small>{data.equipment.find(machine=>machine.id===task.equipmentId)?.name||task.pressNo||"—"}</small></td><td>{dateTimeLabel(task.plannedStart)}<small>〜 {dateTimeLabel(task.plannedEnd)}</small>{task.status==="completed"&&task.actualStart&&task.actualEnd&&<small>実績 {dateTimeLabel(task.actualStart)}〜{dateTimeLabel(task.actualEnd)}</small>}</td><td>{jobDueDate(part,product)?.replaceAll("-","/")??"—"}</td><td><button className="button small" onClick={()=>onSelect(task.id)}>詳細</button></td></tr>;})}</tbody></table>}{!(isMolds?products.length:tasks.length)&&<div className="empty-state">該当する{isMolds?"金型":"工程"}はありません。</div>}</div></section></div>;
+import Link from "next/link";
+import { useEffect, useRef, type CSSProperties } from "react";
+import { dateTimeLabel, localInput, processCatalog, timeLabel, type PlanData } from "@/domain/planning";
+import { jobDueDate, pastDue, repairMoldNames } from "@/domain/wire-repairs";
+import { CatalogPicture } from "../business/catalog-picture";
+import { BoardIcon, summaryTitles, type SummaryKind } from "./board-header";
+import { barColors } from "./process-colors";
+import "./dashboard-details.css";
+
+type Props = {
+  kind: SummaryKind;
+  data: PlanData;
+  basePath: string;
+  onClose: () => void;
+  onSelect: (id: string) => void;
+};
+
+function rangeLabel(start: string, end: string) {
+  const sameDay = localInput(start).slice(0, 10) === localInput(end).slice(0, 10);
+  return dateTimeLabel(start) + " ～ " + (sameDay ? timeLabel(end) : dateTimeLabel(end));
+}
+
+export default function DashboardDetails({ kind, data, basePath, onClose, onSelect }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
+
+  const title = summaryTitles[kind];
+  const isMolds = kind === "planned";
+  const overdue = kind === "overdue";
+  const parts = new Map(data.parts.map(part => [part.id, part]));
+  const products = new Map(data.products.map(product => [product.id, product]));
+  const processes = new Map(processCatalog(data).map(process => [process.code, process]));
+  const equipment = new Map(data.equipment.map(machine => [machine.id, machine.name]));
+  const taskCounts = new Map<string, number>();
+
+  // The summary covers the whole plan, independent of Gantt filters and dates.
+  const rows = data.tasks.flatMap(task => {
+    const part = parts.get(task.partId);
+    if (!part) return [];
+    if (isMolds) {
+      taskCounts.set(part.productId, (taskCounts.get(part.productId) ?? 0) + 1);
+      return [];
+    }
+    const product = products.get(part.productId);
+    const due = jobDueDate(part, product);
+    if (overdue ? !pastDue(task.plannedEnd, due) : task.status !== kind) return [];
+    return [{ task, part, product, due }];
+  }).sort((a, b) => Date.parse(a.task.plannedStart) - Date.parse(b.task.plannedStart));
+
+  const molds = data.products.filter(product => taskCounts.has(product.id));
+  const partCount = overdue ? new Set(rows.map(row => row.part.id)).size : 0;
+  const count = isMolds ? molds.length + "件" : (overdue ? partCount + "パーツ ／ " : "") + rows.length + "工程";
+  const showActual = kind === "completed" || rows.some(({ task }) => task.status === "completed" && task.actualStart && task.actualEnd);
+  const moldUrl = (id: string) => basePath + "/mold-details/" + id;
+
+  return <dialog ref={dialog} className="summary-dialog" data-status={kind} aria-label={title + "の一覧"}
+    onCancel={onClose} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="summary-content">
+      <header>
+        <span className="summary-symbol"><BoardIcon name={kind} /></span>
+        <div>
+          <h2>{title}<span>{count}</span></h2>
+          <p>ガントの表示期間・検索条件にかかわらず全件を表示</p>
+        </div>
+        <button type="button" aria-label="一覧を閉じる" onClick={onClose}>×</button>
+      </header>
+
+      <div className="summary-scroll">
+        {!(isMolds ? molds.length : rows.length) ? (
+          <p className="summary-empty">該当する{isMolds ? "金型" : "工程"}はありません。</p>
+        ) : isMolds ? (
+          <div className="summary-molds">
+            {molds.map(product => (
+              <Link key={product.id} href={moldUrl(product.id)} className="summary-mold">
+                <CatalogPicture id={product.id} />
+                <div>
+                  <h3>{product.name}<BoardIcon name="arrow" /></h3>
+                  <dl>
+                    <dt>会社名</dt><dd>{product.customer || "未登録"}</dd>
+                    <dt>納期</dt><dd>{product.dueDate.replaceAll("-", "/")}</dd>
+                    <dt>工程数</dt><dd>{taskCounts.get(product.id)}工程</dd>
+                  </dl>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <table className="summary-tasks">
+            <thead><tr>
+              <th scope="col">金型／パーツ</th><th scope="col">工程／機械</th>
+              <th scope="col">{showActual ? "予定・実績" : "予定"}</th>
+              <th scope="col">納期</th><th scope="col">操作</th>
+            </tr></thead>
+            <tbody>{rows.map(({ task, product, part, due }) => {
+              const process = processes.get(task.process);
+              const color = barColors[task.process] ?? process?.color ?? "#698098";
+              return <tr key={task.id} style={{ "--process-color": color } as CSSProperties}>
+                <td>
+                  {product ? <Link href={moldUrl(product.id)}>{product.name}</Link> : <strong>{repairMoldNames(part)}</strong>}
+                  <span>{part.name}</span>
+                </td>
+                <td>
+                  <strong className="summary-process">{process?.name}</strong>
+                  <span>{equipment.get(task.equipmentId) || task.pressNo || "—"}</span>
+                </td>
+                <td>
+                  <div className="summary-time">{showActual && <span>予定</span>}{rangeLabel(task.plannedStart, task.plannedEnd)}</div>
+                  {task.status === "completed" && task.actualStart && task.actualEnd &&
+                    <div className="summary-time summary-actual"><span><BoardIcon name="completed" />実績</span>{rangeLabel(task.actualStart, task.actualEnd)}</div>}
+                </td>
+                <td><span className="summary-due">{overdue && <BoardIcon name="overdue" />}{due?.replaceAll("-", "/") ?? "—"}</span></td>
+                <td><button type="button" onClick={() => onSelect(task.id)}>詳細<BoardIcon name="arrow" /></button></td>
+              </tr>;
+            })}</tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  </dialog>;
 }

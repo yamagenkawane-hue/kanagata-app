@@ -104,22 +104,30 @@ export function BoardHeader({ basePath, database, role, onRoleChange, title, chi
   </>;
 }
 
+export const summaryTitles = {
+  planned: "計画中の金型",
+  pending: "未着手の工程",
+  completed: "完了した工程",
+  overdue: "納期超過の予定",
+} as const;
+export type SummaryKind = keyof typeof summaryTitles;
+
 export function BoardSummary({ data, lateCount, onSelect }: {
-  data: PlanData; lateCount: number; onSelect: (title: string) => void;
+  data: PlanData; lateCount: number; onSelect: (kind: SummaryKind) => void;
 }) {
   const scheduledParts = new Set(data.tasks.map(task => task.partId));
   const molds = new Set(data.parts.filter(part => scheduledParts.has(part.id)).map(part => part.productId));
   const stats = [
-    { label: "計画中の金型", value: data.products.filter(product => molds.has(product.id)).length, icon: "planned" },
-    { label: "未着手の工程", value: data.tasks.filter(task => task.status === "pending").length, icon: "pending" },
-    { label: "完了した工程", value: data.tasks.filter(task => task.status === "completed").length, icon: "completed" },
-    { label: "納期超過の予定", value: lateCount, icon: "overdue" },
+    { value: data.products.filter(product => molds.has(product.id)).length, icon: "planned" },
+    { value: data.tasks.filter(task => task.status === "pending").length, icon: "pending" },
+    { value: data.tasks.filter(task => task.status === "completed").length, icon: "completed" },
+    { value: lateCount, icon: "overdue" },
   ] as const;
   return <div className="summary-grid">{stats.map(stat =>
     <button className="summary-card" data-status={stat.icon} key={stat.icon}
-      aria-label={stat.label + "の一覧を表示"} onClick={() => onSelect(stat.label)}>
+      aria-label={summaryTitles[stat.icon] + "の一覧を表示"} onClick={() => onSelect(stat.icon)}>
       <div className="stat-icon"><BoardIcon name={stat.icon}/></div>
-      <div><span>{stat.label}</span><strong>{stat.value}<small>{stat.icon === "overdue" ? "パーツ" : "件"}</small></strong></div>
+      <div><span>{summaryTitles[stat.icon]}</span><strong>{stat.value}<small>{stat.icon === "overdue" ? "パーツ" : "件"}</small></strong></div>
       <BoardIcon name="arrow"/>
     </button>
   )}</div>;
