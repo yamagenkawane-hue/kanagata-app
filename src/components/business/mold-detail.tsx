@@ -1,8 +1,26 @@
 import Link from "next/link";
-import LogoutButton from "@/app/workspace/logout-button";
+import { AppHeader } from "../planning/board-header";
 import MoldSummary from "./mold-summary";
 import type {PlanData,Product} from "@/domain/planning";
 
-export default function MoldDetail({data,product,basePath}:{data:PlanData;product:Product;basePath:string}){
- return <main className="management-page"><header className="management-header"><Link href={basePath}>← ガントへ戻る</Link><Link href={`${basePath}/products`}>金型管理へ</Link><Link href={`${basePath}/bom?product=${product.id}`}>BOM設定へ</Link><span>金型詳細</span>{basePath==="/workspace"&&<LogoutButton />}</header><MoldSummary data={data} product={product} /></main>;
+export default function MoldDetail({ data, product, basePath, role = "admin" }: {
+  data: PlanData;
+  product: Product;
+  basePath: string;
+  role?: "admin" | "operator";
+}) {
+  return <>
+    <AppHeader role={role} active="/products" basePath={basePath} />
+    <main className="management-page">
+      <div className="page-heading">
+        <h1>金型詳細</h1>
+        <div className="row-actions">
+          <Link className="button" href={basePath}>← ガントへ戻る</Link>
+          <Link className="button" href={basePath + "/products"}>金型管理へ</Link>
+          <Link className="button primary" href={basePath + "/bom?product=" + product.id}>BOM設定へ →</Link>
+        </div>
+      </div>
+      <MoldSummary data={data} product={product} />
+    </main>
+  </>;
 }

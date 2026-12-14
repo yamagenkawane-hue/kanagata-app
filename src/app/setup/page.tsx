@@ -13,5 +13,5 @@ export default async function SetupPage() {
     else if (result.data.length) message = "初回登録は完了しています。管理者でログインしてください。";
     }
   } catch { message = process.env.DATABASE_URL?"PostgreSQLの接続設定を確認してください。": "サーバー専用のSUPABASE_SECRET_KEYを.env.localに設定して再起動してください。"; }
-  return <main className="login-screen"><section className="login-card"><div className="login-logo">▦ KPLAN</div><h1>初期ユーザー設定</h1>{message ? <p role="status">{message}</p> : <LoginUserForm initial />}<Link className="demo-link" href="/login">ログイン画面へ戻る</Link></section></main>;
+  return <main className="login-screen"><section className="login-card"><div className="board-logo"><i aria-hidden="true">K</i>KPLAN</div><h1>初期ユーザー設定</h1>{message ? <p role="status">{message}</p> : <LoginUserForm initial />}<Link className="demo-link" href="/login">ログイン画面へ戻る</Link></section></main>;
 }

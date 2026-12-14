@@ -1,0 +1,259 @@
+/* Dashboard palette shared by the catalog, forms and account screens. */
+body:has(> .management-page) { background: #f4f8ff; }
+body > .board-header, .management-page, .login-screen {
+  --side: clamp(12px, 1vw, 22px);
+  --ink: #101b34;
+  --green: #0756de;
+  --line: #cfdbed;
+  --muted: #4a5e79;
+  --card-shadow: 0 3px 10px #19437e0c;
+  font-family: "Segoe UI", "Yu Gothic UI", Meiryo, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.management-page, .login-screen { color: var(--ink); }
+.management-page {
+  max-width: none;
+  min-height: calc(100dvh - 68px);
+  padding: 0 calc(var(--side) + 4px) 56px;
+  background: #f4f8ff;
+  font-size: clamp(15px, 1vw, 18px);
+}
+.management-page .page-heading { min-height: clamp(78px, 10vh, 108px); padding-block: 14px; margin: 0; }
+.management-page .page-heading h1 { font-size: clamp(27px, 2vw, 38px); font-weight: 750; }
+.management-title, .management-search, .table-buttons, .bom-item, .process-tags, .mold-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.management-title { gap: 22px; }
+.management-title select { min-width: 230px; max-width: 33vw; font-weight: 700; }
+.management-page .demo-note { font-size: 14px; color: var(--muted); }
+.management-page .row-actions { gap: 8px; margin: 0; }
+.management-page .button {
+  background: white;
+  border: 1px solid #afc3e0;
+  border-radius: 8px;
+  font-size: 1em;
+  padding: 10px 17px;
+  color: #18375e;
+  font-weight: 650;
+}
+.management-page .button.small { font-size: clamp(14px, .96vw, 17px); padding: 7px 11px; gap: 6px; }
+.management-page .button:hover:not(:disabled) { background: #edf5ff; border-color: #6b9cff; color: #0047bc; text-decoration: none; }
+.management-page .button:disabled { opacity: .58; color: #3c506d; background: #f4f7fc; }
+.management-page .button.primary, .login-card .button.primary, .modal .button.primary {
+  background: linear-gradient(120deg, #0867ff, #004be1);
+  border-color: #0756de;
+  box-shadow: 0 2px 4px #1647b528;
+  color: white;
+}
+.management-page .button.primary:hover:not(:disabled), .login-card .button.primary:hover, .modal .button.primary:hover {
+  background: #0042c4;
+  color: white;
+}
+.management-page input, .management-page select, .login-card input, .modal :is(input,select,textarea) {
+  border-color: #bbcee6;
+  border-radius: 7px;
+}
+.management-page :is(input,select,button,a,summary):focus-visible, .login-card :focus-visible { outline: 3px solid #397dec; outline-offset: 2px; }
+.management-page :is(.entity-card, .setup-tools, .list-controls, .management-table, .mold-overview, .progress-panel, .list-empty) {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: var(--card-shadow);
+}
+.management-page :is(.entity-card, .setup-tools) p { color: var(--muted); line-height: 1.7; margin: 8px 0 14px; }
+.management-page :is(.entity-card, .progress-panel) h2 { font-size: clamp(20px,1.35vw,26px); font-weight: 700; }
+.management-page .setup-tools summary { font-weight: 650; }
+.management-page .bom-product { display: flex; align-items: center; flex-wrap: wrap; gap: 15px 28px; }
+.management-page .bom-product > div:first-child { margin-right: auto; overflow-wrap: anywhere; }
+.management-page .bom-product p { margin: 4px 0 0; }
+.management-page .bom-product .row-actions + .row-actions { gap: 24px; }
+.management-page .list-controls {
+  justify-content: flex-start;
+  margin: 0 0 16px;
+  padding: 13px 18px;
+}
+.list-controls > strong { margin-left: auto; padding-inline: 8px; }
+.management-page .list-controls label { font-size: 1em; font-weight: 550; color: #273d5a; }
+.management-page .list-controls .management-search { position: relative; width: min(460px, 43vw); flex-direction: row; }
+.management-search svg { position: absolute; left: 14px; font-size: 20px; color: #496381; }
+.management-search input { width: 100%; padding: 10px 12px 10px 44px; font-weight: 450; }
+.management-search input::placeholder { color: #637995; }
+.list-controls input[type="checkbox"] { width: 18px; height: 18px; }
+.management-page .month-filter { display: flex; gap: 14px; flex-direction: row; }
+.month-filter select { min-width: 180px; }
+.management-page .help-text { font-size: .95em; }
+.management-page .bom-tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+.bom-tabs button, .management-page .bom-tabs a {
+  background: transparent; padding: 10px 20px 13px; color: #475c7b;
+  border: none; border-bottom: 4px solid transparent; font-weight: 700; font-size: 1.1em;
+}
+.management-page .bom-tabs :is([aria-current], [aria-pressed="true"]) { color: var(--green); border-color: var(--green); }
+.management-page .bom-tabs :is(button,a):hover { color: var(--green); text-decoration: none; background: #e8f1ff; }
+
+/* Product and machine catalog */
+.management-page .entity-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: clamp(14px, 1.2vw, 24px); }
+.management-page .catalog-card {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.catalog-card:focus-within, .management-page .catalog-card:hover { box-shadow: 0 5px 18px #245caf1c; }
+.management-page .catalog-card.machine-card { border-top: 5px solid; }
+.management-page .catalog-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 36% minmax(0,1fr);
+  gap: clamp(14px,1.4vw,26px);
+  align-items: center;
+  padding: clamp(14px,1.25vw,26px);
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.management-page .catalog-body:hover { text-decoration: none; }
+.management-page .catalog-body:focus-visible { outline-offset: -3px; }
+.catalog-tile {
+  display: block;
+  background: #ecf4ff;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.catalog-tile > span {
+  display: block;
+  aspect-ratio: 1;
+  background: url("/kplan-catalog.png") no-repeat;
+  background-size: 300% 300%;
+  mix-blend-mode: multiply;
+}
+.machine-card .catalog-tile { background: white; }
+.management-page .catalog-body h2 {
+  color: #004fd3;
+  font-size: clamp(21px, 1.55vw, 30px);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  line-height: 1.35;
+  margin: 0 0 12px;
+}
+.catalog-body h2 svg { flex-shrink: 0; font-size: .72em; }
+.management-page .machine-card h2 { color: var(--ink); }
+.management-page .catalog-body:hover h2 { text-decoration: underline; text-underline-offset: 4px; }
+.catalog-body .card-facts { margin: 0; gap: 0; }
+.card-facts div { grid-template-columns: 3.5em 1fr; align-items: baseline; padding-block: 7px; }
+.card-facts div + div { border-top: 1px solid #e1eaf7; }
+.card-facts dt, .milestones dt { font-size: .92em; color: var(--muted); font-weight: 550; }
+.card-facts dd { font-size: 1.05em; font-weight: 620; }
+.management-page .catalog-card p { margin: 4px 0 0; white-space: pre-line; font-size: .92em; }
+.catalog-card footer {
+  padding: 13px clamp(12px,1.2vw,22px);
+  border-top: 1px solid #dae5f3;
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+}
+.management-page :is(.catalog-card footer, .table-buttons, .entity-card > .row-actions) a { color: #0052db; font-weight: 700; white-space: nowrap; }
+.process-tags, .table-buttons { flex-wrap: wrap; gap: 6px; }
+.process-chip, .kind-tag, .management-page .state-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 650;
+  gap: 6px;
+  border-radius: 20px;
+  padding: 4px 11px;
+  white-space: nowrap;
+  font-size: .94em;
+}
+.process-chip { color: #213756; background: #f3f7fc; border: 1px solid #dce6f5; }
+.process-chip i, .progress-matrix thead i { width: .72em; height: .72em; display: inline-block; border-radius: 50%; background: #617897; }
+.kind-tag { background: #efeaff; color: #6136ba; border-radius: 6px; }
+.kind-tag.plate { background: #e5f0ff; color: #0752bc; }
+.table-scroll { overflow-x: auto; }
+.management-page .management-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+}
+.table-scroll .management-table { margin: 0; }
+.management-table :is(th, td) { font-size: 1em; vertical-align: middle; border-bottom: 1px solid #dae5f3; padding: 14px clamp(10px,1.22vw,22px); }
+.management-table thead th { background: #e4efff; color: #1c365b; font-weight: 700; white-space: nowrap; }
+.management-table tbody tr:last-child > * { border-bottom: none; }
+.management-table tbody tr:hover { background: #f3f8ff; }
+.management-table tbody tr.holiday-row { background: #fff2f7; }
+.management-table td > .button + .button { margin-left: 6px; }
+.bom-table :is(td,th):nth-last-child(n+3):nth-last-child(-n+5) { text-align: center; font-weight: 650; }
+.bom-item strong { min-width: 7em; overflow-wrap: anywhere; }
+.bom-item small { font-weight: 500; color: var(--muted); }
+.table-buttons { gap: 12px; }
+.bom-table .state-tag { min-width: 40px; }
+.staff-icon { display: inline-grid; place-items: center; background: #e7f0ff; color: #1857b3; width: 34px; height: 34px; border-radius: 50%; vertical-align: middle; margin-right: 12px; }
+.management-page .state-tag.done, .management-page .state-tag.enabled { background: #d9f7e9; color: #00623e; }
+.management-page .state-tag.running { background: #dbeaff; color: #004aba; }
+.management-page .state-tag.pending { background: #fff0c4; color: #814900; }
+.management-page .state-tag.partial { background: #eee6ff; color: #612da9; }
+
+/* Mold milestones and progress */
+.management-page .mold-overview { margin: 0 0 20px; padding: 20px 24px; display: grid; grid-template-columns: 32% 1fr; }
+.mold-name { gap: 22px; overflow-wrap: anywhere; }
+.mold-name .catalog-tile { width: clamp(92px,8vw,145px); flex: none; }
+.mold-name h2 { font-size: clamp(22px,1.85vw,34px); font-weight: 750; }
+.mold-name p { margin-top: 6px; font-size: 1.08em; }
+.milestones { display: grid; grid-template-columns: repeat(3,1fr); gap: 0; }
+.milestones > div {
+  border-left: 1px solid var(--line);
+  padding: 9px 1.6vw;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  align-content: center;
+}
+.milestones dd { font-size: clamp(16px,1.18vw,22px); }
+.milestones svg {
+  grid-row: 1 / 3; align-self: center; background: #e1f8ef; color: #008659;
+  padding: 12px; width: 52px; height: 52px; border-radius: 12px;
+}
+.milestones > div:nth-child(2) svg { background: #efeaff; color: #793ed3; }
+.milestones > div:nth-child(3) svg { background: #ffe9ec; color: #dc3749; }
+.progress-panel { overflow: hidden; }
+.progress-panel h2 { padding: 18px 22px; margin: 0; }
+.progress-panel .management-table { margin: 0; border: 0; border-radius: 0; }
+.progress-matrix thead i { border-radius: 3px; margin-right: 9px; }
+.progress-matrix :is(td,th:not(:first-child)) { text-align: center; }
+.management-page .item-details summary { color: #14345c; font-weight: 650; }
+.progress-matrix .state-tag { min-width: 7em; }
+.progress-matrix small { color: #945700; }
+
+/* Registration, editing and sign-in */
+.modal, .detail-panel, .login-card { --green: #0756de; --line: #d2deee; color: #101b34; }
+.modal-overlay { background-color: #0b234e52; }
+.modal, .login-screen .login-card { border: 1px solid #c6d8ef; box-shadow: 0 22px 60px #12326424; border-radius: 16px; }
+.modal .panel-header h2, .detail-panel .panel-header h2 { font-size: 23px; font-weight: 720; color: #112952; }
+.modal .panel-header, .detail-panel .panel-header { border-bottom-color: #d3e1f6; }
+.modal fieldset { border-color: #c9dafa; border-radius: 9px; }
+.modal legend { padding-inline: 6px; font-weight: 650; color: #234a80; }
+.modal .button, .detail-panel .button { font-size: 14px; border-radius: 7px; }
+.modal :is(input,select,textarea), .detail-panel :is(input,select,textarea) { font-size: 15px; }
+.login-screen {
+  padding: 24px; background: radial-gradient(ellipse at 12% 2%,#dceaff, transparent 55%),#f4f8ff;
+}
+.login-screen .login-card { padding: 36px; width: min(440px,100%); }
+.login-card .board-logo { color: #034dda; margin-bottom: 24px; }
+.login-card h1 { font-size: 25px; font-weight: 750; }
+.login-screen .login-card label { font-size: 15px; margin-bottom: 18px; }
+.login-card input { font-size: 16px; padding: 12px; }
+.login-screen .login-card .button { font-size: 16px; }
+.login-card .help-text { background: #f1f6fd; padding: 12px; border-radius: 8px; }
+.login-card .demo-link { color: #1454ba; font-size: 14px; }
+@media (max-width: 1250px) {
+  .management-page .entity-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .milestones svg { width: 40px; height: 40px; padding: 9px; }
+  .milestones > div { padding-inline: 12px; gap: 5px 8px; }
+  .bom-table .process-tags { min-width: 8em; }
+}
+@media (max-width: 950px) {
+  .management-page .mold-overview { grid-template-columns: 1fr; }
+  .management-page .entity-grid { grid-template-columns: minmax(0,1fr); }
+  .management-page .catalog-body { grid-template-columns: minmax(110px,175px) minmax(0,1fr); }
+  body > .board-header { gap: 12px; }
+  body > .board-header nav { gap: 4px; }
+}

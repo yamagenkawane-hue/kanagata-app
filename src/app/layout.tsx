@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
+import "./management.css";
 
 export const metadata: Metadata = {
   title: "生産管理システム",

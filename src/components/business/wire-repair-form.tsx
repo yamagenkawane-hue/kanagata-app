@@ -53,10 +53,10 @@ export default function WireRepairForm({data,startDate,basePath,onSave,onClose}:
     finally{saving.current=false;setBusy(false);}
   }
   return <div className="wire-repair-screen" role="dialog" aria-modal="true" aria-labelledby="repair-title" onKeyDown={e=>{if(e.key==="Escape"&&!busy)onClose();}}>
-    <nav aria-label="業務メニュー"><b>KPLAN</b><button type="button" disabled={busy} onClick={onClose}>生産計画</button>
+    <nav aria-label="業務メニュー"><b className="board-logo"><i aria-hidden="true">K</i>KPLAN</b><button type="button" disabled={busy} onClick={onClose}>生産計画</button>
       <Link href={basePath+"/actuals"}>加工実績</Link><Link href={basePath+"/products"}>金型管理</Link><Link href={basePath+"/bom"}>部品管理</Link><Link href={basePath+"/equipment"}>工程管理</Link>
     </nav>
-    <div className="repair-sheet"><header className="repair-title"><h2 id="repair-title">ワイヤー修理部品を登録</h2><button type="button" onClick={onClose} disabled={busy} aria-label="閉じる">×</button></header>
+    <div className="repair-sheet"><header className="repair-title"><h2 id="repair-title">ワイヤー修理部品を登録</h2><button autoFocus type="button" onClick={onClose} disabled={busy} aria-label="閉じる">×</button></header>
     <form onSubmit={submit}><fieldset disabled={busy}>
       {groups.map((group,index)=><section className="repair-job" key={group.id}>
         <header><h3>加工予定 {index+1}</h3>{groups.length>1&&<button type="button" onClick={()=>setGroups(groups.filter(g=>g.id!==group.id))}>この予定を削除</button>}</header>

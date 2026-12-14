@@ -14,7 +14,7 @@ export default function LoginForm({ configured }: { configured: boolean }) {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "接続できませんでした。"); }
     finally { setBusy(false); }
   }
-  return <main className="login-screen"><section className="login-card simple-login">
+  return <main className="login-screen"><section className="login-card simple-login"><div className="board-logo"><i aria-hidden="true">K</i>KPLAN</div>
     <h1>生産管理 ログイン</h1>
     {!configured && <p className="help-text">実データの接続設定は未完了です。デモ管理者ログインは利用できます。</p>}
     {error && <div className="inline-error" role="alert">{error}</div>}

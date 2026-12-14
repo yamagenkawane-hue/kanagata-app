@@ -1,3 +1,6 @@
+import { BoardIcon } from "../planning/board-header";
+import { barColors } from "../planning/process-colors";
+import { CatalogPicture } from "./catalog-picture";
 import { dateTimeLabel, processCatalog, type BomItem, type Part, type PlanData, type Product, type Task } from "@/domain/planning";
 
 type ItemRow = { bom?: BomItem; lots: Part[]; name: string; quantity: number; processes: string[] };
@@ -5,7 +8,7 @@ type ItemRow = { bom?: BomItem; lots: Part[]; name: string; quantity: number; pr
 function ProcessStatus({ tasks, completeCoverage }: { tasks: Task[]; completeCoverage: boolean }) {
   if (!tasks.length) return <span className="state-tag">予定未登録</span>;
   if (tasks.some(task => task.status === "running")) return <span className="state-tag running">作業中</span>;
-  if (tasks.every(task => task.status === "completed") && completeCoverage) return <span className="state-tag done">完了</span>;
+  if (tasks.every(task => task.status === "completed") && completeCoverage) return <span className="state-tag done"><BoardIcon name="completed"/>完了</span>;
   if (tasks.some(task => task.status === "completed")) return <span className="state-tag partial">一部完了</span>;
   return <span className="state-tag pending">未着手</span>;
 }
@@ -30,21 +33,22 @@ export default function MoldSummary({ data, product }: { data: PlanData; product
 
   return <>
     <section className="mold-overview" aria-label="金型情報">
-      <div><h1>{product.name}</h1><p>{product.customer || "取引先未登録"}</p></div>
+      <div className="mold-name"><CatalogPicture id={product.id}/><div><h2>{product.name}</h2><p>{product.customer || "取引先未登録"}</p></div></div>
       <dl className="milestones">
-        <div><dt>納期</dt><dd>{product.dueDate.replaceAll("-", "/")}</dd></div>
+        <div><BoardIcon name="calendar"/><dt>納期</dt><dd>{product.dueDate.replaceAll("-", "/")}</dd></div>
         {catalog.filter(process => ["assembly", "trial"].includes(process.code)).map(process => {
           const tasks = moldTasks.filter(task => task.process === process.code);
-          return <div key={process.code}><dt>{process.name}</dt><dd>{tasks.length ? tasks.map(task =>
+          return <div key={process.code}><BoardIcon name={process.code === "assembly" ? "layers" : "overdue"}/><dt>{process.name}</dt><dd>{tasks.length ? tasks.map(task =>
             <span key={task.id}>{task.plannedStart ? dateTimeLabel(task.plannedStart) + " 開始予定" : "日程未確定"}</span>
           ) : "予定未登録"}</dd></div>;
         })}
       </dl>
     </section>
+    <section className="progress-panel">
     <h2>プレート・パーツの進捗</h2>
     {rows.length ? <div className="progress-scroll"><table className="management-table progress-matrix">
       <thead><tr><th scope="col">プレート・パーツ名</th><th scope="col">必要数量</th>
-        {processes.map(process => <th scope="col" key={process.code}>{process.name}</th>)}
+        {processes.map(process => <th scope="col" key={process.code}><i style={{ backgroundColor: barColors[process.code] ?? process.color }}/>{process.name}</th>)}
         {!processes.length && <th scope="col">加工工程</th>}
       </tr></thead>
       <tbody>{rows.map(row => {
@@ -72,5 +76,6 @@ export default function MoldSummary({ data, product }: { data: PlanData; product
         </tr>;
       })}</tbody>
     </table></div> : <p className="list-empty">プレート・パーツはまだ登録されていません。</p>}
+    </section>
   </>;
 }

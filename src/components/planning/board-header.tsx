@@ -1,3 +1,4 @@
+"use client";
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
 import LogoutButton from "@/app/workspace/logout-button";
@@ -5,10 +6,14 @@ import type { PlanData } from "@/domain/planning";
 
 const navigation = [
   ["計画", ""], ["設備", "/equipment"], ["稼働日", "/calendar"],
-  ["金型", "/products"], ["BOM", "/bom"], ["利用者", "/users"],
+  ["金型", "/products"], ["BOM", "/bom"], ["実績", "/actuals"], ["利用者", "/users"],
 ];
 
 const icons = {
+  edit: <path d="M15 5l4 4M4 16l-1 5 5-1L21 7a2.8 2.8 0 0 0-4-4z"/>,
+  trash: <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></>,
+  layers: <path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>,
   planned: <><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h.1M16 8h.1M8 16h.1M16 16h.1" strokeWidth="3"/></>,
   pending: <><rect x="8" y="2" width="8" height="5" rx="2"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 12h8M8 16h5"/></>,
   completed: <><circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6-6"/></>,
@@ -60,22 +65,35 @@ type HeaderProps = {
   children: ReactNode;
 };
 
-export function BoardHeader({ basePath, database, role, onRoleChange, title, children }: HeaderProps) {
-  return <>
+export function AppHeader({ basePath, database = basePath !== "/demo", role, onRoleChange, active }: {
+  basePath: string;
+  database?: boolean;
+  role: HeaderProps["role"];
+  onRoleChange?: HeaderProps["onRoleChange"];
+  active: string;
+}) {
+  return (
     <header className="board-header">
       <Link className="board-logo" href={basePath}><i aria-hidden="true">K</i>KPLAN</Link>
       <nav aria-label="業務メニュー">{navigation.map(([label, path]) =>
-        <Link key={path} href={basePath + path} aria-current={!path ? "page" : undefined}>{label}</Link>
+        <Link key={path} href={basePath + path} aria-current={path === active ? "page" : undefined}>{label}</Link>
       )}</nav>
-      {!database && <select aria-label="デモの操作権限" value={role}
+      {!database && onRoleChange && <select aria-label="デモの操作権限" value={role}
         onChange={event => onRoleChange(event.target.value as HeaderProps["role"])}>
         <option value="admin">デモ・管理者</option><option value="operator">デモ・工程担当者</option>
       </select>}
       <Dropdown label="アカウント" trigger={<BoardIcon name="account"/>}>
         <strong>{role === "admin" ? "管理者" : "工程担当者"} ・ {database ? "DB接続" : "デモモード"}</strong>
+        <Link href={basePath+"/bom-names"}>BOM名称リスト</Link>
         {database ? <><Link href="/workspace/readiness">運用確認</Link><LogoutButton/></> : <Link href="/login">ログイン</Link>}
       </Dropdown>
     </header>
+  );
+}
+
+export function BoardHeader({ basePath, database, role, onRoleChange, title, children }: HeaderProps) {
+  return <>
+    <AppHeader basePath={basePath} database={database} role={role} onRoleChange={onRoleChange} active="" />
     <div className="board-title">
       <h1>{title}</h1>
       {!database && <span>デモの変更は再読み込みで消えます。</span>}
