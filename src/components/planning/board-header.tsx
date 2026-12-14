@@ -12,6 +12,7 @@ const navigation = [
 const icons = {
   edit: <path d="M15 5l4 4M4 16l-1 5 5-1L21 7a2.8 2.8 0 0 0-4-4z"/>,
   trash: <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>,
+  schedule: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M9 15l2 2 4-4"/></>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></>,
   layers: <path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>,
   planned: <><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h.1M16 8h.1M8 16h.1M16 16h.1" strokeWidth="3"/></>,

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, type CSSProperties } from "react";
-import { dateTimeLabel, localInput, processCatalog, timeLabel, type PlanData } from "@/domain/planning";
+import { rangeLabel } from "./time-axis";
+import { processCatalog, type PlanData } from "@/domain/planning";
 import { jobDueDate, pastDue, repairMoldNames } from "@/domain/wire-repairs";
 import { CatalogPicture } from "../business/catalog-picture";
 import { BoardIcon, summaryTitles, type SummaryKind } from "./board-header";
@@ -16,11 +17,6 @@ type Props = {
   onClose: () => void;
   onSelect: (id: string) => void;
 };
-
-function rangeLabel(start: string, end: string) {
-  const sameDay = localInput(start).slice(0, 10) === localInput(end).slice(0, 10);
-  return dateTimeLabel(start) + " ～ " + (sameDay ? timeLabel(end) : dateTimeLabel(end));
-}
 
 export default function DashboardDetails({ kind, data, basePath, onClose, onSelect }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);

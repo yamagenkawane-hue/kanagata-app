@@ -1,0 +1,112 @@
+/* Keep the same header and scroll area as the dashboard lists. */
+body:has(.schedule-preview) { overflow: hidden; }
+.modal-overlay.preview-overlay { background: #0c224b52; backdrop-filter: none; padding: 12px; }
+.schedule-preview .summary-content {
+  max-height: min(91dvh, calc(100dvh - 24px));
+  gap: clamp(12px, 2vh, 24px);
+}
+.schedule-preview header h2 span { color: #0756de; background: white; border: 1px solid #3677f0; }
+.schedule-preview .summary-scroll { min-height: 0; }
+.schedule-table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  color: #111e38;
+}
+.schedule-table :is(th,td) {
+  text-align: left;
+  vertical-align: middle;
+  padding: .72em clamp(10px, 1vw, 20px);
+}
+.schedule-table th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: #d7ebff;
+  color: #112b54;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.schedule-table td { border-bottom: 1px solid #d5e1f3; }
+.schedule-table tr:last-child td { border-bottom: none; }
+.schedule-table tbody tr:hover { background: #f7faff; }
+.schedule-table :is(th,td):first-child { width: 33%; overflow-wrap: anywhere; }
+.schedule-table :is(th,td):nth-child(2) { width: 25%; }
+.schedule-table :is(th,td):last-child { text-align: center; width: 1%; }
+.schedule-table th:nth-child(3) { padding-left: calc(clamp(10px, 1vw, 20px) + 2.8em); }
+.schedule-table td:first-child > strong { font-size: 1.12em; }
+.schedule-part {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .1em .9em;
+  margin: .12em 0;
+  font-weight: 600;
+}
+.schedule-part span:last-child { display: inline-flex; align-items: center; gap: .35em; }
+.schedule-part i { width: .75em; height: .75em; border-radius: 50%; background: #687a96; flex: none; }
+.schedule-table small { display: block; font-size: .86em; color: #53627b; }
+.schedule-value { color: #526079; font-weight: 500; }
+.schedule-value strong { display: block; font-weight: 650; white-space: nowrap; }
+.schedule-machine { display: flex; flex-wrap: wrap; gap: .15em 1em; margin-top: .2em; font-size: .94em; overflow-wrap: anywhere; }
+.schedule-value small { margin-top: .2em; }
+.schedule-after { display: flex; gap: .7em; align-items: center; }
+.schedule-after > span { color: #095cde; font-size: 1.4em; line-height: 1; }
+.schedule-after .schedule-value {
+  flex: 1;
+  border-radius: 9px;
+  color: #283b59;
+  background: #eaf5ff;
+  padding: .6em .75em;
+}
+.schedule-after .is-changed { color: #0046c9; font-weight: 750; }
+.schedule-new { color: #0756de; font-weight: 700; }
+.schedule-due {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  padding: .44em .65em;
+  border-radius: 8px;
+  background: #daf8e8;
+  color: #006d42;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.schedule-due svg { font-size: 1.25em; }
+.schedule-due.late { color: #b61628; background: #ffe2e7; }
+
+.schedule-preview footer {
+  flex: none;
+  border-top: 1px solid #c9daef;
+  padding-top: 1em;
+  max-height: 39dvh;
+  overflow: auto;
+}
+.schedule-preview .conflict-confirm, .schedule-preview .inline-error {
+  font-size: .94em;
+  margin: 0 0 .85em;
+  border-radius: 8px;
+}
+.schedule-preview .conflict-confirm { display: flex; color: #764600; font-weight: 600; }
+.schedule-preview .conflict-confirm input { width: 1.2em; height: 1.2em; }
+.schedule-actions { display: flex; justify-content: flex-end; gap: 1em; }
+.schedule-actions .button {
+  padding: .65em 1.35em;
+  color: #0756de;
+  font-size: 1em;
+  font-weight: 700;
+  border: 1px solid #0756de;
+  border-radius: 8px;
+}
+.schedule-actions .button:hover { background: #edf4ff; }
+.schedule-actions .button.primary { background: #0756de; color: white; }
+.schedule-actions .button.primary:enabled:hover { background: #0044bb; }
+@media (max-width: 1200px) {
+  .schedule-preview.summary-dialog { width: 96vw; font-size: 15px; }
+  .schedule-table :is(th,td) { padding-inline: 9px; }
+}
+@media (max-height: 700px) {
+  .schedule-preview .summary-content { --gap: 14px; max-height: calc(100dvh - 24px); gap: 10px; }
+  .schedule-preview .summary-content > header { padding-bottom: .6em; }
+  .schedule-preview footer { padding-top: .6em; }
+}

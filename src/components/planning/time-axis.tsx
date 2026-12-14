@@ -1,8 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { chartMinute } from "@/domain/chart-time";
-import { timeLabel } from "@/domain/planning";
+import { dateTimeLabel, localInput, timeLabel } from "@/domain/planning";
 
 const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
+
+export function rangeLabel(start: string, end: string) {
+  const sameDay = localInput(start).slice(0, 10) === localInput(end).slice(0, 10);
+  return dateTimeLabel(start) + " ～ " + (sameDay ? timeLabel(end) : dateTimeLabel(end));
+}
 
 export function shortDate(day: string) {
   const date = new Date(day + "T00:00:00Z");
