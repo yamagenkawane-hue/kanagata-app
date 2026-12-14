@@ -1,8 +1,18 @@
 "use client";
 import {useEffect,useRef,type ReactNode} from "react";
-export default function PanScroll({children,initialOffset=0}:{children:ReactNode;initialOffset?:number}){
+export default function PanScroll({children,onWidthChange}:{children:ReactNode;onWidthChange:(width:number)=>void}){
  const container=useRef<HTMLDivElement>(null);
- useEffect(()=>{if(container.current)container.current.scrollLeft=initialOffset;},[initialOffset]);
+ useEffect(() => {
+   const viewport = container.current;
+   const columns = viewport?.querySelector<HTMLElement>(".heading-columns");
+   if (!viewport || !columns) return;
+   const observer = new ResizeObserver(() => {
+     onWidthChange(Math.floor(viewport.clientWidth - columns.getBoundingClientRect().width));
+   });
+   observer.observe(viewport);
+   observer.observe(columns);
+   return () => observer.disconnect();
+ }, [onWidthChange]);
  const pan=useRef<{id:number;x:number;scroll:number;moved:boolean}|null>(null);
  return <div ref={container} className="gantt-scroll pan-scroll" onPointerDown={event=>{
   if(event.button!==0||(event.target as HTMLElement).closest("button,input,select,a,.frozen"))return;

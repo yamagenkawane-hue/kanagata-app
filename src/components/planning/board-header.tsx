@@ -1,0 +1,108 @@
+import Link from "next/link";
+import { useEffect, useRef, type ReactNode } from "react";
+import LogoutButton from "@/app/workspace/logout-button";
+import type { PlanData } from "@/domain/planning";
+
+const navigation = [
+  ["計画", ""], ["設備", "/equipment"], ["稼働日", "/calendar"],
+  ["金型", "/products"], ["BOM", "/bom"], ["利用者", "/users"],
+];
+
+const icons = {
+  planned: <><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h.1M16 8h.1M8 16h.1M16 16h.1" strokeWidth="3"/></>,
+  pending: <><rect x="8" y="2" width="8" height="5" rx="2"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 12h8M8 16h5"/></>,
+  completed: <><circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6-6"/></>,
+  overdue: <path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4h.01"/>,
+  account: <><circle cx="12" cy="7" r="5"/><path d="M3 22a9 9 0 0 1 18 0"/></>,
+  adjust: <path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h4m4 0h10M7 4v4m11 2v4M7 16v4"/>,
+  search: <><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></>,
+  list: <path d="M4 6h.1M4 12h.1M4 18h.1M9 6h11M9 12h11M9 18h11"/>,
+  arrow: <path d="m9 5 7 7-7 7"/>,
+};
+
+export function BoardIcon({ name }: { name: keyof typeof icons }) {
+  return <svg width="1em" height="1em" viewBox="0 0 24 24" stroke="currentColor" fill="none"
+    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[name]}</svg>;
+}
+
+function Dropdown({ label, trigger, children }: { label: string; trigger: ReactNode; children: ReactNode }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const closeOutside = (event: Event) => {
+      if (menu.current?.open && !menu.current.contains(event.target as Node)) menu.current.open = false;
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+    };
+  }, []);
+  return <details ref={menu} className="board-dropdown" onKeyDown={event => {
+    if (event.key === "Escape" && event.currentTarget.open) {
+      event.currentTarget.open = false;
+      event.currentTarget.querySelector("summary")?.focus();
+    }
+  }}>
+    <summary aria-label={label}>{trigger}</summary>
+    <div className="board-options" onClick={event => {
+      if (menu.current && (event.target as Element).closest("button, a")) menu.current.open = false;
+    }}>{children}</div>
+  </details>;
+}
+
+type HeaderProps = {
+  basePath: string;
+  database: boolean;
+  role: "admin" | "operator";
+  onRoleChange: (role: HeaderProps["role"]) => void;
+  title: string;
+  children: ReactNode;
+};
+
+export function BoardHeader({ basePath, database, role, onRoleChange, title, children }: HeaderProps) {
+  return <>
+    <header className="board-header">
+      <Link className="board-logo" href={basePath}><i aria-hidden="true">K</i>KPLAN</Link>
+      <nav aria-label="業務メニュー">{navigation.map(([label, path]) =>
+        <Link key={path} href={basePath + path} aria-current={!path ? "page" : undefined}>{label}</Link>
+      )}</nav>
+      {!database && <select aria-label="デモの操作権限" value={role}
+        onChange={event => onRoleChange(event.target.value as HeaderProps["role"])}>
+        <option value="admin">デモ・管理者</option><option value="operator">デモ・工程担当者</option>
+      </select>}
+      <Dropdown label="アカウント" trigger={<BoardIcon name="account"/>}>
+        <strong>{role === "admin" ? "管理者" : "工程担当者"} ・ {database ? "DB接続" : "デモモード"}</strong>
+        {database ? <><Link href="/workspace/readiness">運用確認</Link><LogoutButton/></> : <Link href="/login">ログイン</Link>}
+      </Dropdown>
+    </header>
+    <div className="board-title">
+      <h1>{title}</h1>
+      {!database && <span>デモの変更は再読み込みで消えます。</span>}
+      {role === "admin" && <Dropdown label="予定を追加" trigger={<>＋ 予定を追加 <BoardIcon name="arrow"/></>}>
+        {children}
+      </Dropdown>}
+    </div>
+  </>;
+}
+
+export function BoardSummary({ data, lateCount, onSelect }: {
+  data: PlanData; lateCount: number; onSelect: (title: string) => void;
+}) {
+  const scheduledParts = new Set(data.tasks.map(task => task.partId));
+  const molds = new Set(data.parts.filter(part => scheduledParts.has(part.id)).map(part => part.productId));
+  const stats = [
+    { label: "計画中の金型", value: data.products.filter(product => molds.has(product.id)).length, icon: "planned" },
+    { label: "未着手の工程", value: data.tasks.filter(task => task.status === "pending").length, icon: "pending" },
+    { label: "完了した工程", value: data.tasks.filter(task => task.status === "completed").length, icon: "completed" },
+    { label: "納期超過の予定", value: lateCount, icon: "overdue" },
+  ] as const;
+  return <div className="summary-grid">{stats.map(stat =>
+    <button className="summary-card" data-status={stat.icon} key={stat.icon}
+      aria-label={stat.label + "の一覧を表示"} onClick={() => onSelect(stat.label)}>
+      <div className="stat-icon"><BoardIcon name={stat.icon}/></div>
+      <div><span>{stat.label}</span><strong>{stat.value}<small>{stat.icon === "overdue" ? "パーツ" : "件"}</small></strong></div>
+      <BoardIcon name="arrow"/>
+    </button>
+  )}</div>;
+}

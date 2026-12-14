@@ -1,4 +1,4 @@
 export const barColors: Record<string, string> = {
-  machining: "#f3c63f", grinding: "#34bd7c", wire: "#43a9e9",
-  assembly: "#af91ea", trial: "#f28b50",
+  machining: "#ffbd12", grinding: "#008947", wire: "#0864ed",
+  assembly: "#8041de", trial: "#e33d45",
 };

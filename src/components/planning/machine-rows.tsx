@@ -8,6 +8,8 @@ import { ganttRows } from "@/domain/gantt-rows";
 import { BREAKS, processCatalog, dateTimeLabel, type PlanData, type Task } from "@/domain/planning";
 
 import {repairMoldNames} from "@/domain/wire-repairs";
+import { BoardIcon } from "./board-header";
+import { PLATE_NAMES } from "@/domain/plates";
 import { barColors } from "./process-colors";
 
 export default function MachineRows({fullEquipment,tasks,data,days,dayWidth,timelineWidth,windowStart,windowEnd,selectedId,conflicts,basePath,onFilter,onSelect,onList,canReorder,draggedId,onDrag,onMove,emptyEquipmentId,onMachineMove}:{fullEquipment:Set<string>;tasks:Task[];data:PlanData;days:string[];dayWidth:number;timelineWidth:number;windowStart:number;windowEnd:number;selectedId:string|null;conflicts:Set<string>;basePath:string;onFilter:(process:string,machine:string)=>void;onSelect:(id:string)=>void;onList:(ids:string[])=>void;canReorder:boolean;draggedId:string|null;onDrag:(id:string|null)=>void;onMove:(sourceId:string,start:string)=>void;emptyEquipmentId?:string;onMachineMove:(id:string,equipmentId:string,start:string)=>void}){
@@ -22,15 +24,41 @@ export default function MachineRows({fullEquipment,tasks,data,days,dayWidth,time
   const first=row.tasks[0],process=PROCESSES.find(item=>item.code===first.process)!;
   const workers=[...new Set(row.tasks.map(task=>data.workers.find(worker=>worker.id===task.workerId)?.name.replace("（デモ）","")??"未設定"))];
   
-  return <div key={row.key} className={`gantt-row ${row.tasks.some(task=>task.id===selectedId)?"row-selected":""}`}><div className="frozen task-columns"><span className="process-name"><i style={{background:process.color}}/><span className="gantt-task-name"><Link href={`${basePath}/process/${process.code}`} onNavigate={()=>onFilter(process.code,"")}><strong>{process.name}</strong></Link>{fullEquipment.has(first.equipmentId) ? <small className="capacity-warning" title="表示期間の通常勤務に連続1時間の加工枠がありません">⚠ 空きなし</small> : <small>{row.tasks.length}件</small>}</span><button className="task-edit-button" onClick={()=>onList(row.tasks.map(task=>task.id))} aria-label={`${process.name}の加工予定を選択`}>予定一覧</button></span><span>{first.equipmentId?<Link href={`${basePath}/machines/${first.equipmentId}`} onNavigate={()=>onFilter("",first.equipmentId)}>{data.equipment.find(item=>item.id===first.equipmentId)?.name}</Link>:first.pressNo||"未定"}</span><span title={workers.join(" / ")}>{workers.length===1?workers[0]:"複数"}</span></div><div className="timeline-row" style={{width:timelineWidth}} {...dropHandlers(first.equipmentId,first.process,row.key,first.id)}>{draggedId&&dropTarget?.row===row.key&&<div className="drag-time-marker" style={{left:dropTarget.left}}/>}<div className="day-backgrounds">{days.map(day=><div key={day} className={`day-background ${!data.calendar[day]?"off-day":""}`} style={{width:dayWidth,backgroundSize:`${dayWidth/30}px 100%`}}><div className="off-hours before" style={{width:`${110/900*100}%`}}/><div className="off-hours after" style={{left:`${640/900*100}%`,width:`${260/900*100}%`}}/>{BREAKS.map(([from,to])=><div key={from} className="break-time" style={{left:`${(from-420)/900*100}%`,width:`${(to-from)/900*100}%`}}/>)}</div>)}</div>{row.tasks.map(task=>{
+  const machine = data.equipment.find(item => item.id === first.equipmentId);
+  const machineLink = first.equipmentId
+    ? <Link href={`${basePath}/machines/${first.equipmentId}`} title={machine?.name} onNavigate={() => onFilter("", first.equipmentId)}>{machine?.name}</Link>
+    : first.pressNo ? "プレス " + first.pressNo : "未定";
+  const full = fullEquipment.has(first.equipmentId);
+  const byMold = emptyEquipmentId === undefined;
+  return <div key={row.key} className={`gantt-row ${row.tasks.some(task => task.id === selectedId) ? "row-selected" : ""}`}>
+    <div className="frozen task-columns">
+      <span className="process-name">
+        <span className="gantt-task-name">
+          <Link href={`${basePath}/process/${process.code}`} title={process.name} onNavigate={() => onFilter(process.code, "")}>
+            <strong>{process.name}</strong>
+          </Link>
+          {byMold && <small>{machineLink}</small>}
+        </span>
+        {full && <small className="capacity-warning" title="表示期間の通常勤務に連続1時間の加工枠がありません">空きなし</small>}
+        <button className="task-edit-button" onClick={() => onList(row.tasks.map(task => task.id))}
+          aria-label={`${process.name}の加工予定を選択`} title={`予定一覧（${row.tasks.length}件）`}>
+          <BoardIcon name="list"/><span>{row.tasks.length}</span>
+        </button>
+      </span>
+      {!byMold && <span>{machineLink}</span>}
+      <span title={workers.join(" / ")}>{workers.length === 1 ? workers[0] : "複数"}</span>
+    </div>
+    <div className="timeline-row" style={{width:timelineWidth}} {...dropHandlers(first.equipmentId,first.process,row.key,first.id)}>{draggedId&&dropTarget?.row===row.key&&<div className="drag-time-marker" style={{left:dropTarget.left}}/>}<div className="day-backgrounds">{days.map(day=><div key={day} className={`day-background ${!data.calendar[day]?"off-day":""}`} style={{width:dayWidth,backgroundSize:`${dayWidth/30}px 100%`}}><div className="off-hours before" style={{width:`${110/900*100}%`}}/><div className="off-hours after" style={{left:`${640/900*100}%`,width:`${260/900*100}%`}}/>{BREAKS.map(([from,to])=><div key={from} className="break-time" style={{left:`${(from-420)/900*100}%`,width:`${(to-from)/900*100}%`}}/>)}</div>)}</div>{row.tasks.map(task=>{
     const part=data.parts.find(item=>item.id===task.partId)!;
     const barName=part.scope==="repair"?`${part.name} / ${repairMoldNames(part)}`:multipleMolds?`${data.products.find(product=>product.id===part.productId)?.name} / ${part.name}`:part.name;
+    const plate = PLATE_NAMES.find(name => name === part.name);
+    const label = plate && !multipleMolds && part.scope !== "repair" ? plate.match(/^[A-Z]+\d*/)?.[0] ?? barName : barName;
     const period=ganttPeriod(task);
     const start=Math.max(windowStart,Date.parse(period.start)),end=Math.min(windowEnd,Date.parse(period.end));
     if(end<=start)return null;
     const left=chartMinute(start,windowStart)/900*dayWidth,width=(chartMinute(end,windowStart)-chartMinute(start,windowStart))/900*dayWidth;
     if(width<=0)return null;
-    return <button key={task.id} className={`task-bar ${task.status} ${task.fixed?"fixed-bar":""} ${canReorder&&canMoveTask(task)?"reorderable-bar":""} ${draggedId===task.id?"dragging-bar":""} `} draggable={canReorder&&canMoveTask(task)} onDragStart={event=>{if(!canReorder||!canMoveTask(task)){event.preventDefault();return;}event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("application/x-kanagata-task",task.id);event.dataTransfer.setData("application/x-kanagata-offset",String(chartTime((event.clientX-event.currentTarget.getBoundingClientRect().left+left)/dayWidth*900,windowStart)-Date.parse(task.plannedStart)));onDrag(task.id);}} onDragEnd={()=>{onDrag(null);setDropTarget(null);}} title={`${barName} / ${process.name} / ${task.status==="completed"?"完了":task.status==="running"?"作業中":"未着手"}\n${period.actual?"実績":"予定"} ${dateTimeLabel(period.start)} ～ ${dateTimeLabel(period.end)}\n担当：${data.workers.find(item=>item.id===task.workerId)?.name??"未設定"}${task.equipmentId?` / 加工順：${task.priority}`:""}`} aria-label={`${barName}の${process.name}を編集 ${dateTimeLabel(period.start)}から${dateTimeLabel(period.end)}`} style={{left,width,backgroundColor:barColors[process.code] ?? process.tint,borderColor:`color-mix(in srgb, ${process.color} 80%, #203047)`}} onClick={()=>onSelect(task.id)}><span>{task.status==="completed"?"✓ ":""}{barName}</span>{task.fixed&&<b>固定</b>}{task.overnight&&<b>夜間</b>}{conflicts.has(task.id)&&<b>⚠</b>}</button>;
+    return <button key={task.id} className={`task-bar ${task.status} ${task.fixed?"fixed-bar":""} ${canReorder&&canMoveTask(task)?"reorderable-bar":""} ${draggedId===task.id?"dragging-bar":""} `} draggable={canReorder&&canMoveTask(task)} onDragStart={event=>{if(!canReorder||!canMoveTask(task)){event.preventDefault();return;}event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("application/x-kanagata-task",task.id);event.dataTransfer.setData("application/x-kanagata-offset",String(chartTime((event.clientX-event.currentTarget.getBoundingClientRect().left+left)/dayWidth*900,windowStart)-Date.parse(task.plannedStart)));onDrag(task.id);}} onDragEnd={()=>{onDrag(null);setDropTarget(null);}} title={`${barName} / ${process.name} / ${task.status==="completed"?"完了":task.status==="running"?"作業中":"未着手"}\n${period.actual?"実績":"予定"} ${dateTimeLabel(period.start)} ～ ${dateTimeLabel(period.end)}\n担当：${data.workers.find(item=>item.id===task.workerId)?.name??"未設定"}${task.equipmentId?` / 加工順：${task.priority}`:""}`} aria-label={`${barName}の${process.name}を編集 ${dateTimeLabel(period.start)}から${dateTimeLabel(period.end)}`} style={{left,width,backgroundColor:barColors[process.code] ?? process.tint,color:process.code === "machining" || !barColors[process.code] ? "#101b30" : "#fff"}} onClick={()=>onSelect(task.id)}><span>{task.status==="completed"?"✓ ":""}{label}</span>{task.fixed&&<b>固定</b>}{task.overnight&&<b>夜間</b>}{conflicts.has(task.id)&&<b>⚠</b>}</button>;
   })}</div></div>;
  });
 }
