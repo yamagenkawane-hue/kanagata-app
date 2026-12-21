@@ -41,6 +41,8 @@ body > .board-header, .management-page, .login-screen {
 .management-page .button.small { font-size: clamp(14px, .96vw, 17px); padding: 7px 11px; gap: 6px; }
 .management-page .button:hover:not(:disabled) { background: #edf5ff; border-color: #6b9cff; color: #0047bc; text-decoration: none; }
 .management-page .button:disabled { opacity: .58; color: #3c506d; background: #f4f7fc; }
+.management-page .button.danger { color: #b91c1c; border-color: #fca5a5; background: #fff5f5; }
+.management-page .button.danger:hover:not(:disabled) { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
 .management-page .button.primary, .login-card .button.primary, .modal .button.primary {
   background: linear-gradient(120deg, #0867ff, #004be1);
   border-color: #0756de;
