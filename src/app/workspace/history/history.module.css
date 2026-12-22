@@ -1,0 +1,10 @@
+.history table td { vertical-align: top; font-size: 14px; }
+.history td:nth-child(4), .history td:last-child { white-space: normal; overflow-wrap:anywhere; max-width:32vw; }
+.history td:last-child { width:38%; }
+.history small { display:block; color:#506580; font-size:13px; margin-top:4px; }
+.history summary { cursor:pointer; color:#0757cc; font-weight:600; }
+.history details div { padding:7px 0; border-bottom:1px solid #e4ecf7; }
+.history nav { display:flex; align-items:center; justify-content:center; gap:18px; margin:20px; }
+.action { display:inline-block; border-radius:6px; padding:4px 10px; color:#144ca1; background:#e3efff; font-weight:700; }
+.action:is([data-action="削除"],[data-action="停止"]) { color:#b42240; background:#ffe8ed; }
+.action:is([data-action="登録"],[data-action="再開"]) { color:#056448; background:#dcf8ef; }

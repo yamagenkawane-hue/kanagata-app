@@ -15,5 +15,6 @@ for(const path of ["/api/business","/api/business/export"]){await check(`${path}
 await check("別サイトからのログイン要求は拒否",async()=>{const response=await request("/api/auth/login",{method:"POST",headers:{Origin:"https://invalid.example","Content-Type":"application/json"},body:'{"userId":"admin","password":"admin"}'});assert.equal(response.status,403);});
 await check("デモログインはDBセッションを発行しない",async()=>{const response=await request("/api/auth/login",{method:"POST",headers:{Origin:base.origin,"Content-Type":"application/json"},body:'{"userId":"admin","password":"admin"}'});assert.equal(response.status,200);assert.equal((await response.json()).demo,true);assert.equal(response.headers.get("set-cookie"),null);});
 await check("デモ計画画面",async()=>{const response=await request("/demo");assert.equal(response.status,200);assert.match(await response.text(),/金型別 生産計画/);});
+await check("操作履歴は未ログインで入れない",async()=>{const response=await request("/workspace/history");assert.ok([303,307,308].includes(response.status));assert.equal(new URL(response.headers.get("location"),base).pathname,"/login");});
 if(failures)process.exitCode=1;
-console.log(`${8-failures}/8 checks passed`);
+console.log(`${9-failures}/9 checks passed`);

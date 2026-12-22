@@ -56,6 +56,9 @@ export async function operatorContext() {
   const client = {
     async rpc(name: string, args: Record<string, unknown> = {}) {
       if (name === "read_planning") return admin.rpc("operator_request", { action: "read", session_hash });
+      if (name === "save_drag") return admin.rpc("save_drag", {
+        session_hash, actor_id: null, changes: args.changes, expected: args.expected,
+      });
       if (name === "save_actual" && args.remove_log === false) {
         return admin.rpc("operator_request", { action: "actual", session_hash, work: args.payload, revision: args.expected });
       }

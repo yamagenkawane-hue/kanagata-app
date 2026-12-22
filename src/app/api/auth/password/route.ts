@@ -7,6 +7,7 @@ import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseConfig } from "@/lib/supabase/config";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { withOperatorChange } from "@/lib/supabase/operator-change";
+import { recordPasswordChange } from "@/lib/supabase/password-history";
 
 const headers = { "Cache-Control": "private, no-store" };
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers });
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
       if (verified.data.user.id !== context.userId) return fail("再ログインしてください。", 403);
       const admin = createSupabaseAdmin();
       const targetId = operatorId ?? context.userId;
-      const { data: members, error } = await admin.from("profiles").select("user_id,role,is_active")
+      const { data: members, error } = await admin.from("profiles").select("user_id,role,is_active,display_name")
         .in("user_id", [context.userId, targetId]);
       if (error) return fail("利用者情報を取得できませんでした。", 503);
       const actor = members.find(row => row.user_id === context.userId);
@@ -49,6 +50,7 @@ export async function POST(request: Request) {
         : await verifier.auth.updateUser({ password: newPassword });
       if (updated.error) return fail("パスワードを変更できませんでした。別のパスワードでお試しください。", 400);
       if (!operatorId) await (await createSupabaseServer(true)).auth.signOut({ scope: "local" });
+      await recordPasswordChange(context.userId, context.name, targetId, target?.display_name ?? context.name);
       return NextResponse.json({ ok: true }, { headers });
     } finally {
       await verifier.auth.signOut({ scope: "local" });

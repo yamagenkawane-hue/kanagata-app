@@ -1,8 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
 import LogoutButton from "@/app/workspace/logout-button";
 import type { PlanData } from "@/domain/planning";
+
+const Account = createContext<{name:string; hosted:boolean} | null>(null);
+export function AccountProvider({name, hosted, children}: {name:string; hosted:boolean; children:ReactNode}) {
+  return <Account.Provider value={{name, hosted}}>{children}</Account.Provider>;
+}
 
 const navigation = [
   ["計画", ""], ["設備", "/equipment"], ["稼働日", "/calendar"],
@@ -73,6 +78,8 @@ export function AppHeader({ basePath, database = basePath !== "/demo", role, onR
   onRoleChange?: HeaderProps["onRoleChange"];
   active: string;
 }) {
+  const account = useContext(Account);
+  const identity = [account?.name ?? (database ? "" : "デモ"), role === "admin" ? "管理者" : "一般ユーザー"].filter(Boolean).join(" ・ ");
   return (
     <header className="board-header">
       <Link className="board-logo" href={basePath}><i aria-hidden="true">K</i>KPLAN</Link>
@@ -83,8 +90,12 @@ export function AppHeader({ basePath, database = basePath !== "/demo", role, onR
         onChange={event => onRoleChange(event.target.value as HeaderProps["role"])}>
         <option value="admin">デモ・管理者</option><option value="operator">デモ・工程担当者</option>
       </select>}
-      <Dropdown label="アカウント" trigger={<BoardIcon name="account"/>}>
-        <strong>{role === "admin" ? "管理者" : "工程担当者"} ・ {database ? "DB接続" : "デモモード"}</strong>
+      <Dropdown label={`アカウント　${identity}`} trigger={<>
+        <BoardIcon name="account"/>
+        <span role="tooltip" className="account-tooltip">{identity}</span>
+      </>}>
+        <strong>{identity}</strong>
+        {role === "admin" && account?.hosted && <Link href="/workspace/history">操作履歴</Link>}
         <Link href={basePath+"/bom-names"}>BOM名称リスト</Link>
         {database ? <><Link href="/workspace/readiness">運用確認</Link><LogoutButton/></> : <Link href="/login">ログイン</Link>}
       </Dropdown>

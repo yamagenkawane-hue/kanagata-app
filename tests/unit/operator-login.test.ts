@@ -5,6 +5,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { operatorRegistration, promotionSchema } from "../../src/domain/operator-registration.ts";
 import { passwordChangeSchema } from "../../src/domain/password-change.ts";
+import { dragSchema, replayDrags } from "../../src/domain/drag-schedule.ts";
+import type { PlanData } from "../../src/domain/planning.ts";
 
 test("氏名のみで一般登録し、昇格時はIDと確認済みのパスワードが必要", () => {
   const base = { name: " 田中 ", expected: 4 };
@@ -43,6 +45,16 @@ test("名前ログインの権限、セッション失効、役割変更の制�
       ($1,'管理者A','admin',true), ($2,'管理者B','admin',true), ($3,'担当','operator',true), ($4,'停止','operator',false)`,
       [admin,other,operator,disabled]);
     await db.exec("update public.schedule_state set revision=1");
+    const added = randomUUID();
+    await db.exec("begin");
+    await db.query("insert into auth.users(id) values ($1)",[added]);
+    await db.exec("set local role service_role");
+    await db.query("select public.register_login_profile($1,$2,'新規担当','operator',1)",[added,admin]);
+    await db.exec("reset role");
+    const registration = await db.query(
+      "select actor_id, after_data->>'action' as action, after_data->>'label' as label from public.change_logs where entity_type='history:profiles' and entity_id=$1",[added]);
+    assert.deepEqual(registration.rows,[{actor_id:admin,action:"登録",label:"新規担当"}]);
+    await db.exec("rollback");
     const key = randomUUID();
     const token = "a".repeat(64);
     const request = async (action:string,id:string|null=null) => (await db.query<{v:unknown}>(
@@ -51,6 +63,7 @@ test("名前ログインの権限、セッション失効、役割変更の制�
       "select public.operator_change($1,$2,$3,$4,$5,$6)",[action,admin,target,key,{name:"担当",active:true},rev]);
     for (const role of ["anon","authenticated"]) {
       await db.exec("set role "+role);
+      await assert.rejects(db.query("select public.save_drag(null,$1,'[]',1)",[operator]), /permission denied/);
       await assert.rejects(request("list"), /permission denied/);
       await assert.rejects(change("reserve",operator), /permission denied/);
     }
@@ -79,12 +92,40 @@ test("名前ログインの権限、セッション失効、役割変更の制�
     await db.exec("reset role; set request.jwt.claim.sub='"+admin+"'");
     await db.query("select public.seed_test_data((select revision from public.schedule_state where id=true))");
     await db.exec("reset request.jwt.claim.sub; set role service_role");
-    const plan = await request("read") as {tasks:{id:string}[]; revision:number};
+    const original = await request("read") as PlanData;
+    const first = original.tasks.find(t=>t.process==="machining" && t.priority===1)!;
+    const start = new Date(Math.ceil(Date.parse(first.plannedStart)/1800000)*1800000+1800000).toISOString();
+    const move = {kind:"time",sourceId:first.id,mode:"move",start};
+    assert.equal(dragSchema.safeParse([{...move,workerId:operator}]).success,false);
+    assert.equal(dragSchema.safeParse([{...move,start:"2030-01-01T01:10:00Z"}]).success,false);
+    const changes = replayDrags(original,dragSchema.parse([move]));
+    assert.ok(changes.length>0);
+    const saveDrag = (items:unknown,revision:number) => db.query("select public.save_drag($1,null,$2,$3)",[token,JSON.stringify(items),revision]);
+    await assert.rejects(saveDrag([{...changes[0],id:randomUUID()}],original.revision),/未着手/);
+    await saveDrag(changes,original.revision);
+    await assert.rejects(saveDrag(changes,original.revision),/再読み込み/);
+    const plan = await request("read") as PlanData;
+    assert.equal(plan.revision, original.revision+1);
+    assert.equal(Date.parse(plan.tasks.find(t=>t.id===first.id)!.plannedStart), Date.parse(changes.find(t=>t.id===first.id)!.plannedStart));
+    await db.exec("reset role");
+    const history = await db.query<{actor_id:string;old_start:string;new_start:string}>(
+      "select actor_id,before_data->>'planned_start' old_start,after_data->'values'->>'planned_start' new_start from public.change_logs where entity_type='history:tasks' and entity_id=$1 and after_data->>'operator'='true'",[first.id]);
+    assert.equal(history.rows.length,1);
+    assert.equal(history.rows[0].actor_id,admin);
+    assert.notEqual(history.rows[0].old_start,history.rows[0].new_start);
+    await db.exec("set role service_role");
     const work = {taskId:plan.tasks[0].id,workerId:admin,start:"2030-01-02T00:00:00Z",
       end:"2030-01-02T01:00:00Z",status:"completed",acceptOverlap:false,reason:""};
     await db.query("select public.operator_request('actual',$1,null,$2,$3)",[token,work,plan.revision]);
     const saved = await request("read") as {logs:{editedBy:string}[]};
     assert.ok(saved.logs.some(item=>item.editedBy===admin));
+    await assert.rejects(saveDrag([{...changes[0],id:work.taskId}],plan.revision+1),/未着手/);
+    await db.exec("reset role; set request.jwt.claim.sub='"+admin+"'");
+    const logId = (await db.query<{id:string}>("select id from public.work_logs where task_id=$1",[work.taskId])).rows[0].id;
+    await db.query("select public.save_actual($1,$2,true)",[{id:logId},plan.revision+1]);
+    const actions = await db.query<{action:string}>("select after_data->>'action' as action from public.change_logs where entity_type='history:work_logs' and entity_id=$1",[logId]);
+    assert.deepEqual(actions.rows.map(x=>x.action).sort(),["登録","削除"].sort());
+    await db.exec("reset request.jwt.claim.sub; set role service_role");
     await request("logout");
     await assert.rejects(request("member"),/Invalid session/);
     await request("login",operator);

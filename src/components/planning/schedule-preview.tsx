@@ -15,6 +15,7 @@ type PreviewProps = {
   candidate: PlanData;
   productFor: (task: Task, source: PlanData) => { name: string; dueDate: string };
   admin: boolean;
+  canCommit: boolean;
   busy: boolean;
   saveUncertain: boolean;
   error: string;
@@ -45,7 +46,7 @@ function ScheduleCell({ task, machine, fields, after = false }: {
 }
 
 export default function SchedulePreview({
-  title, baseline, candidate, productFor, admin, busy, saveUncertain, error,
+  title, baseline, candidate, productFor, admin, canCommit, busy, saveUncertain, error,
   acknowledged, onAcknowledge, onClose, onCommit,
 }: PreviewProps) {
   const previous = new Map(baseline.tasks.map(task => [task.id, task]));
@@ -59,7 +60,7 @@ export default function SchedulePreview({
     return fields.length ? [{ task, old, fields }] : [];
   });
   const conflicts = taskConflicts(candidate.tasks).length;
-  const disabled = busy || saveUncertain || !admin || (conflicts > 0 && !acknowledged);
+  const disabled = busy || saveUncertain || !canCommit || (conflicts > 0 && (!admin || !acknowledged));
 
   return <div className="modal-overlay preview-overlay">
     <section className="summary-dialog schedule-preview" role="dialog" aria-modal="true" aria-label="日程変更のプレビュー">
@@ -116,7 +117,8 @@ export default function SchedulePreview({
         </div>
 
         <footer>
-          {conflicts > 0 && <label className="checkbox conflict-confirm">
+          {conflicts > 0 && !admin && <p role="alert">設備の重複があるため、管理者の確認が必要です。</p>}
+          {conflicts > 0 && admin && <label className="checkbox conflict-confirm">
             <input type="checkbox" checked={acknowledged} onChange={event => onAcknowledge(event.target.checked)} />
             設備の重複 {conflicts}件を確認して保存する
           </label>}
@@ -127,7 +129,7 @@ export default function SchedulePreview({
           <div className="schedule-actions">
             <button type="button" className="button" onClick={onClose}>予定変更を取消</button>
             <button type="button" className="button primary" onClick={onCommit} disabled={disabled}>
-              {admin ? "✓ 確認して日程を確定" : "管理者の確認が必要"}
+              {canCommit ? "✓ 確認して日程を確定" : "管理者の確認が必要"}
             </button>
           </div>
         </footer>

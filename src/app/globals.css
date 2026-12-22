@@ -109,6 +109,13 @@ button.summary-card{width:100%;text-align:left;color:inherit}button.summary-card
 .board-title summary svg { transform: rotate(90deg); }
 .board-title summary:hover { filter: brightness(.93); }
 .board-dropdown { position: relative; }
+.account-tooltip {
+  display:none; position:absolute; top:calc(100% + 9px); right:0; z-index:120;
+  width:max-content; max-width:min(380px,80vw); overflow-wrap:anywhere;
+  background:#10284c; color:white; font-size:15px; font-weight:600; line-height:1.5;
+  border-radius:8px; padding:10px 15px; box-shadow:0 5px 18px #0a224b30; pointer-events:none;
+}
+.board-dropdown:not([open]) summary:is(:hover,:focus-visible) .account-tooltip { display:block; }
 .board-dropdown summary { list-style: none; cursor: pointer; }
 .board-dropdown summary::-webkit-details-marker { display: none; }
 .board-options {

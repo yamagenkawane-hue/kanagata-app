@@ -5,6 +5,7 @@ import { boundedBody, sameOrigin } from "@/lib/business/http";
 import { businessContext, BusinessError } from "@/lib/business/server";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { withOperatorChange } from "@/lib/supabase/operator-change";
+import { recordPasswordChange } from "@/lib/supabase/password-history";
 
 const headers = { "Cache-Control": "private, no-store" };
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers });
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
         email: loginEmail(userId), password, email_confirm: true, app_metadata: { login_user_id: userId },
       });
       if (error) throw new BusinessError("IDの重複とパスワードの条件を確認してください。", 400);
+      await recordPasswordChange(context.userId, context.name, operatorId, name);
       await promote(name, active);
     });
     return NextResponse.json({ ok: true }, { headers });
