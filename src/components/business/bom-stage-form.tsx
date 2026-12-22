@@ -14,7 +14,7 @@ export default function BomStageForm({data,startDate,onPreview,onClose,onLegacy}
  const candidates=stageCandidates(data,product,process,bulk);
  const reset=()=>{setSelected([]);setError('');};
  return <div className="modal-overlay"><section className="modal wide-modal" role="dialog" aria-modal="true" aria-label="BOMから工程別に予定を登録"><div className="panel-header"><h2>BOMから予定を登録</h2><button className="icon-button" onClick={onClose} aria-label="閉じる">×</button></div>
- <p>工程を選び、登録するプレートにチェックを入れてください。他の工程は後から個別に追加できます。</p><button type="button" className="button" onClick={onLegacy}>従来の全工程・数量指定で登録</button>
+ <p>工程を選び、登録するプレートにチェックを入れてください。他の工程は後から個別に追加できます。</p><button type="button" className="button" onClick={onLegacy}>パーツ登録</button>
  {error&&<p className="inline-error" role="alert">{error}</p>}
  <form onSubmit={event=>{event.preventDefault();try{const form=new FormData(event.currentTarget);const candidate=addStagePlans(data,product,process,selected.map(key=>({key,duration:Number(form.get('duration-'+key))})),{equipmentId:String(form.get('equipment')),workerId:String(form.get('worker')),start:fromLocalInput(String(form.get('start'))),overnight:form.get('night')==='on'});onPreview(candidate,'工程別にBOM予定を登録');onClose();}catch(cause){setError(cause instanceof Error?cause.message:'入力を確認してください。');}}}>
  <div className="form-row"><label>金型<select value={product} onChange={e=>{setProduct(e.target.value);reset();}} required>{data.products.filter(p=>!p.archived).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label>今回登録する工程<select value={process} onChange={e=>{setProcess(e.target.value);reset();}}>{bomProcessCatalog(data).map(p=><option key={p.code} value={p.code}>{p.name}</option>)}</select></label></div>
