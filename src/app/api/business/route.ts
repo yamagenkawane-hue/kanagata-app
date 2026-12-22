@@ -26,6 +26,12 @@ export async function POST(request:Request){
   if(input.operation==="master"){
    if(!input.entity || !Object.hasOwn(masterSchemas,input.entity))throw new BusinessError("操作対象が不正です");
    const entity=input.entity as keyof typeof masterSchemas; let payload=masterSchemas[entity].parse(input.payload);
+   if (context.hosted && entity === "user") {
+     const user = masterSchemas.user.parse(payload);
+     const { data: previous, error } = await context.hosted.from("profiles").select("role").eq("user_id", user.id).single();
+     if (error || !previous) throw new BusinessError("登録済みの利用者を選択してください。", 400);
+     if (user.role === "admin" && previous.role !== "admin") throw new BusinessError("管理者への変更にはIDとパスワードの設定が必要です。", 403);
+   }
    if(context.hosted&&entity==="bom"&&(Object.hasOwn(payload,"individualWidth")||Object.hasOwn(payload,"individualLength"))){
     const schema=await context.hosted.from("bom_items").select("individual_width,individual_length").limit(0);
     if(schema.error)throw new BusinessError("プレート共通サイズのDB設定が必要です。202610210003_common_plate_size.sql を実行してください。",503);

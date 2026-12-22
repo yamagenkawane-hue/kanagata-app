@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 
-export default function LoginUserForm({ initial = false, revision, onSaved }: { initial?: boolean; revision?: number; onSaved?: () => void }) {
+export default function LoginUserForm({ initial = false, nameOnly = false, revision, onSaved }: { initial?: boolean; nameOnly?: boolean; revision?: number; onSaved?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -13,13 +13,18 @@ export default function LoginUserForm({ initial = false, revision, onSaved }: { 
     if (form.get("password") !== form.get("confirmation")) { setError("確認用パスワードが一致しません"); return; }
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/auth/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: form.get("userId"), name: form.get("name"), password: form.get("password"), role: initial ? "admin" : form.get("role"), expected: revision, initial }) });
+      const response = await fetch("/api/auth/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(nameOnly ? { name:form.get("name"), expected:revision } : { userId: form.get("userId"), name: form.get("name"), password: form.get("password"), role: initial ? "admin" : form.get("role"), expected: revision, initial }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "登録できませんでした");
       formElement.reset(); setDone(true); onSaved?.();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "接続できませんでした"); }
     finally { setBusy(false); }
   }
+  if (nameOnly) return <form onSubmit={submit}>
+    <label>氏名<input name="name" required maxLength={120} autoComplete="off" /></label>
+    {error && <div className="inline-error" role="alert">{error}</div>}
+    <button className="button primary full-width" disabled={busy}>{busy ? "登録中…" : "一般ユーザーを登録"}</button>
+  </form>;
   if (done) return <div role="status"><p>ログインユーザーを登録しました。</p><Link className="button primary" href="/login">ログイン画面へ</Link></div>;
   return <><p className="help-text">{initial ? "最初に1回だけ登録してください。" : "作成したユーザーID・パスワードでシステムへログインできます。"}</p>{error && <div className="inline-error" role="alert">{error}</div>}<form onSubmit={submit}>
     <label>表示名<input name="name" required maxLength={120} autoComplete="name" /></label>

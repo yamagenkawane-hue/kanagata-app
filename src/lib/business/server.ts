@@ -1,6 +1,7 @@
 import { createSupabaseServer } from "@/lib/supabase/server";
 import {localMember} from "@/lib/postgres/auth";
 import {planningClient} from "@/lib/postgres/db";
+import { operatorContext } from "@/lib/supabase/operator";
 import type { PlanData } from "@/domain/planning";
 export class BusinessError extends Error { constructor(message:string,public status=400){super(message);} }
 export async function businessContext() {
@@ -9,6 +10,9 @@ export async function businessContext() {
   if(!member)throw new BusinessError("ログインしてください",401);
   return {client:planningClient(member.user_id),hosted:null,userId:member.user_id,name:member.display_name,role:member.role};
  }
+ const operator = await operatorContext();
+ if (operator === null) throw new BusinessError("ログインしてください",401);
+ if (operator) return operator;
  const client=await createSupabaseServer(); const auth=await client.auth.getUser();
  if (!auth.data.user) throw new BusinessError("ログインしてください",401);
  const result=await client.from("profiles").select("display_name,role,is_active").eq("user_id",auth.data.user.id).maybeSingle();

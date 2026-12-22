@@ -4,12 +4,17 @@ import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { businessContext, BusinessError } from "@/lib/business/server";
 import { boundedBody, sameOrigin } from "@/lib/business/http";
 import { loginUserSchema, loginEmail } from "@/domain/login-user";
+import { randomUUID } from "node:crypto";
+import { operatorRegistration } from "@/domain/operator-registration";
 
 export async function POST(request: Request) {
   try {
     if (!sameOrigin(request)) throw new BusinessError("許可されていない要求です", 403);
-    const parsed = loginUserSchema.safeParse(JSON.parse(new TextDecoder().decode(await boundedBody(request, 4096))));
-    if (!parsed.success) throw new BusinessError("ユーザーID（半角英数字・_・-、3〜32文字）・表示名・8文字以上のパスワードを確認してください");
+    const body = JSON.parse(new TextDecoder().decode(await boundedBody(request, 4096)));
+    const parsed = !process.env.DATABASE_URL && body?.initial !== true
+      ? operatorRegistration.safeParse(body)
+      : loginUserSchema.safeParse(body);
+    if (!parsed.success) throw new BusinessError("登録内容を確認してください。一般ユーザーは氏名のみで登録します。");
     const input = parsed.data;
     let actor: string | null = null;
     if (input.initial) {
@@ -20,7 +25,7 @@ export async function POST(request: Request) {
       actor = context.userId;
       if (!input.expected) throw new BusinessError("画面を再読み込みしてください");
     }
-    if(process.env.DATABASE_URL){
+    if(process.env.DATABASE_URL && "userId" in input){
       try{await registerLocalUser(input,actor);}catch(cause){const code=(cause as {code?:string}).code;if(code==="23505")throw new BusinessError("このユーザーIDは登録済みです",409);if(code==="42501"||code==="PT409"||code==="40001")throw new BusinessError("登録権限または更新状態を確認してください",code==="42501"?403:409);throw new BusinessError("登録できませんでした。パスワードはUTF-8で72バイト以内にしてください。",400);}
       return NextResponse.json({ok:true},{headers:{"Cache-Control":"no-store"}});
     }
@@ -30,7 +35,9 @@ export async function POST(request: Request) {
       if (check.error) throw new BusinessError("初期SQLを適用してください", 503);
       if (check.data.length) throw new BusinessError("初回登録は完了しています。管理者でログインしてください", 409);
     }
-    const created = await admin.auth.admin.createUser({ email: loginEmail(input.userId), password: input.password, email_confirm: true, app_metadata: { login_user_id: input.userId } });
+    const created = await admin.auth.admin.createUser("userId" in input
+      ? { email: loginEmail(input.userId), password: input.password, email_confirm: true, app_metadata: { login_user_id: input.userId } }
+      : { email: `operator+${randomUUID()}@users.kanagata.invalid`, email_confirm: true });
     if (created.error || !created.data.user) throw new BusinessError("ユーザーを作成できませんでした。ユーザーIDの重複とパスワード条件を確認してください");
     const saved = await admin.rpc("register_login_profile", { new_user: created.data.user.id, actor, display_name: input.name, new_role: input.role, expected: input.expected ?? null });
     if (saved.error) {

@@ -1,0 +1,52 @@
+.screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  color: #091a42;
+  background: radial-gradient(ellipse at center, #f5faff, #e2efff);
+}
+.card {
+  width: min(460px, 100%);
+  padding: clamp(20px, 4vw, 32px);
+  background: white;
+  border: 1px solid #b8d0ed;
+  border-radius: 20px;
+  box-shadow: 0 16px 44px #1a539022, 0 3px 8px #14477c10;
+  --primary: #0051db;
+}
+.logo, .tabs button, .submit, .note, .field button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.logo { color: #034bd4; font: 950 40px/1 Arial, sans-serif; letter-spacing: -.04em; }
+.logo i { font-size: 1.27em; transform: skew(-6deg); }
+.card h1 { text-align: center; font-size: clamp(21px, 5vw, 28px); font-weight: 800; margin: 12px 0 24px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; background: #e0edff; border-radius: 10px; margin-bottom: 24px; }
+.tabs button { position: relative; height: 54px; font-size: clamp(14px, 3vw, 17px); font-weight: 700; border-radius: inherit; transition: none; }
+.tabs button[aria-pressed=true], .submit { background: var(--primary); color: white; }
+.tabs button[aria-pressed=true]::after {
+  content: ""; position: absolute; bottom: 7px; width: 48%; height: 2px; background: white;
+}
+.card svg { font-size: 1.3em; flex: none; }
+.card form { display: flex; flex-direction: column; min-height: 264px; gap: 20px; }
+.card label { display: block; font-size: 17px; font-weight: 700; margin: 0; }
+.field { display: flex; align-items: center; position: relative; margin-top: 7px; font-size: 17px; }
+.field input, .field select {
+  appearance: none; width: 100%; padding: 0 44px; height: 50px; border: 1px solid #89a8d1;
+  border-radius: 9px; color: #0a193a; font-size: 17px; font-weight: 600;
+}
+.field select { height: 56px; cursor: pointer; }
+.field > svg { position: absolute; pointer-events: none; left: 14px; color: #054fd4; }
+.field > svg:last-child, .field button { left: auto; right: 12px; color: #0a193a; }
+.field button { position: absolute; width: 42px; height: 42px; right: 4px; border-radius: 6px; }
+.field button[aria-pressed=true] { background: #e0edff; }
+.note { background: #e6f0ff; color: #163362; font-size: 15px; font-weight: 600; justify-content: start; padding: 15px; border-radius: 9px; }
+.note svg { color: var(--primary); }
+.card > p { margin-bottom: 18px; }
+.submit { margin-top: auto; height: 54px; font-size: 20px; font-weight: 750; border-radius: 9px; }
+.submit:hover:not(:disabled) { background: #003fb0; }
+.setup { color: #1454ba; display: block; text-align: center; margin-top: 20px; }
+.card :focus-visible { outline: 3px solid #4087f9; outline-offset: 2px; }

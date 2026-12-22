@@ -23,5 +23,6 @@ export default async function WorkspaceScreen({section=[],productQuery}:{section
  }
  if(!["products","bom","bom-names","equipment","users","calendar","actuals"].includes(kind)||section.length>2||(section.length===2&&kind!=="products"))notFound();
  if(section[1]&&!data.products.some(x=>x.id===section[1]))notFound();
- return <Management key={`${data.revision}-${section.join("-")}-${productQuery}`} initialData={data} role={context.role} section={kind} productId={kind==="products"?section[1]:productQuery} />;
+ return <Management key={`${data.revision}-${section.join("-")}-${productQuery}`} initialData={data} role={context.role} section={kind} productId={kind==="products"?section[1]:productQuery}
+   hostedAdminId={kind==="users" && context.hosted && context.role==="admin" ? context.userId : undefined} />;
 }

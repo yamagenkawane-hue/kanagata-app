@@ -235,6 +235,9 @@ body > .board-header, .management-page, .login-screen {
 .modal fieldset { border-color: #c9dafa; border-radius: 9px; }
 .modal legend { padding-inline: 6px; font-weight: 650; color: #234a80; }
 .modal .button, .detail-panel .button { font-size: 14px; border-radius: 7px; }
+.password-dialog { margin: auto; max-width: calc(100vw - 32px); }
+.password-dialog::backdrop { background: #0b234e52; }
+.password-dialog p { margin-bottom: 18px; font-size: 15px; }
 .modal :is(input,select,textarea), .detail-panel :is(input,select,textarea) { font-size: 15px; }
 .login-screen {
   padding: 24px; background: radial-gradient(ellipse at 12% 2%,#dceaff, transparent 55%),#f4f8ff;
