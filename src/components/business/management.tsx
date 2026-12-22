@@ -167,7 +167,7 @@ export default function Management({initialData,role,section,productId,basePath=
          <td>{x.quantity}</td><td>{x.quantity - remaining}</td>
          <td>{x.processes.length ? <span className={remaining > 0 ? "state-tag pending" : "state-tag done"}>{remaining}</span> : "対象外"}</td>
          <td>{x.processes.length ? <div className="process-tags">{x.processes.map(processTag)}</div> : "社内加工なし"}</td>
-         <td><div className="table-buttons">{buttons("bom", x)}{x.processes.length > 0 && <Link href={basePath}>ガントに登録 →</Link>}</div></td>
+         <td><div className="table-buttons">{buttons("bom", x)}</div></td>
        </tr>;
      })}</tbody>
    </table>
