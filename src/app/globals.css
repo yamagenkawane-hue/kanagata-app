@@ -360,9 +360,8 @@ button.summary-card{width:100%;text-align:left;color:inherit}button.summary-card
 .planning-dashboard .task-bar > span { overflow: hidden; text-overflow: ellipsis; }
 @container (width < 44px) {
   .planning-dashboard .task-bar > span { font-size: 11px; text-overflow: clip; }
-  .planning-dashboard .task-bar > b { font-size: 8px; }
 }
-.planning-dashboard .task-bar b { font-size: 10px; font-weight: 700; }
+.planning-dashboard .task-bar.conflict-bar { outline: 2px solid #be123c; outline-offset: -2px; }
 .planning-dashboard .task-bar.fixed-bar { border: 2px dashed #152846; }
 .planning-dashboard .task-bar.completed { opacity: .86; }
 .planning-dashboard .task-bar.dragging-bar { opacity: .45; }
