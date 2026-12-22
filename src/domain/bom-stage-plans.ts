@@ -1,4 +1,5 @@
 import { remainingQuantity } from './business.ts';
+import { placeInMachineGap } from './available-starts.ts';
 import { estimateMinutes } from './estimates.ts';
 import { bomProcessCatalog, type PlanData, type Task } from './planning.ts';
 
@@ -16,6 +17,7 @@ export function addStagePlans(data:PlanData, productId:string, process:string, s
   if(!selections.length||selections.length>100||new Set(selections.map(s=>s.key)).size!==selections.length)throw new Error('登録対象を1〜100件選択してください。');
   const candidates=stageCandidates(data,productId,process,false);
   const result={...data,parts:[...data.parts],tasks:[...data.tasks]};
+  let notBefore=options.start;
   for(const selection of selections){
     const entry=candidates.find(c=>c.key===selection.key);
     if(!entry)throw new Error('登録済み、または対象外の工程です。画面を更新してください。');
@@ -23,7 +25,9 @@ export function addStagePlans(data:PlanData, productId:string, process:string, s
     const part=entry.part??{id:crypto.randomUUID(),productId,bomId:entry.bom.id,name:entry.bom.name,quantity:entry.quantity,drawingNumber:'',processes:bomProcessCatalog(data).filter(p=>entry.bom.processes.includes(p.code)).map(p=>p.code)};
     if(!entry.part)result.parts.push(part);
     const task:Task={id:crypto.randomUUID(),partId:part.id,process,equipmentId:options.equipmentId,workerId:options.workerId,duration:selection.duration,earliestStart:options.start,priority:result.tasks.filter(t=>t.equipmentId===options.equipmentId&&t.status==='pending').length+1,status:'pending',overnight:options.overnight,breakRun:true,fixed:false,plannedStart:'',plannedEnd:'',segments:[]};
-    result.tasks.push(task);
+    const placement=placeInMachineGap(result,task,notBefore);
+    result.tasks=placement.tasks;
+    notBefore=placement.end;
   }
   return result;
 }
