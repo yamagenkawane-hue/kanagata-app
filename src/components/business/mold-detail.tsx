@@ -3,11 +3,11 @@ import { AppHeader } from "../planning/board-header";
 import MoldSummary from "./mold-summary";
 import type {PlanData,Product} from "@/domain/planning";
 
-export default function MoldDetail({ data, product, basePath, role = "admin" }: {
+export default function MoldDetail({ data, product, basePath, role }: {
   data: PlanData;
   product: Product;
   basePath: string;
-  role?: "admin" | "operator";
+  role: "admin" | "operator";
 }) {
   return <>
     <AppHeader role={role} active="/products" basePath={basePath} />
@@ -20,7 +20,7 @@ export default function MoldDetail({ data, product, basePath, role = "admin" }: 
           <Link className="button primary" href={basePath + "/bom?product=" + product.id}>BOM設定へ →</Link>
         </div>
       </div>
-      <MoldSummary data={data} product={product} />
+      <MoldSummary data={data} product={product} canEditDueDate={role === "admin"} demo={basePath === "/demo"} />
     </main>
   </>;
 }

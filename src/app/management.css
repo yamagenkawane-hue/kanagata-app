@@ -211,6 +211,9 @@ body > .board-header, .management-page, .login-screen {
   align-content: center;
 }
 .milestones dd { font-size: clamp(16px,1.18vw,22px); }
+.mold-due-date { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.mold-due-date time { white-space: nowrap; }
+.due-date-dialog { font-size: 16px; font-weight: 400; overflow-wrap: anywhere; }
 .milestones svg {
   grid-row: 1 / 3; align-self: center; background: #e1f8ef; color: #008659;
   padding: 12px; width: 52px; height: 52px; border-radius: 12px;
@@ -235,9 +238,9 @@ body > .board-header, .management-page, .login-screen {
 .modal fieldset { border-color: #c9dafa; border-radius: 9px; }
 .modal legend { padding-inline: 6px; font-weight: 650; color: #234a80; }
 .modal .button, .detail-panel .button { font-size: 14px; border-radius: 7px; }
-.password-dialog { margin: auto; max-width: calc(100vw - 32px); }
-.password-dialog::backdrop { background: #0b234e52; }
-.password-dialog p { margin-bottom: 18px; font-size: 15px; }
+.password-dialog, .due-date-dialog { margin: auto; max-width: calc(100vw - 32px); }
+.password-dialog::backdrop, .due-date-dialog::backdrop { background: #0b234e52; }
+.password-dialog p, .due-date-dialog p { margin-bottom: 18px; font-size: 15px; }
 .modal :is(input,select,textarea), .detail-panel :is(input,select,textarea) { font-size: 15px; }
 .login-screen {
   padding: 24px; background: radial-gradient(ellipse at 12% 2%,#dceaff, transparent 55%),#f4f8ff;

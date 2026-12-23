@@ -1,6 +1,7 @@
 import { BoardIcon } from "../planning/board-header";
 import { barColors } from "../planning/process-colors";
 import { CatalogPicture } from "./catalog-picture";
+import MoldDueDate from "./mold-due-date";
 import { dateTimeLabel, processCatalog, type BomItem, type Part, type PlanData, type Product, type Task } from "@/domain/planning";
 
 type ItemRow = { bom?: BomItem; lots: Part[]; name: string; quantity: number; processes: string[] };
@@ -13,7 +14,9 @@ function ProcessStatus({ tasks, completeCoverage }: { tasks: Task[]; completeCov
   return <span className="state-tag pending">未着手</span>;
 }
 
-export default function MoldSummary({ data, product }: { data: PlanData; product: Product }) {
+export default function MoldSummary({ data, product, canEditDueDate, demo }: {
+  data: PlanData; product: Product; canEditDueDate: boolean; demo: boolean;
+}) {
   const parts = data.parts.filter(part => part.productId === product.id && !part.archived);
   const moldParts = new Set(parts.filter(part => part.scope === "mold").map(part => part.id));
   const lots = parts.filter(part => part.scope !== "mold");
@@ -35,7 +38,11 @@ export default function MoldSummary({ data, product }: { data: PlanData; product
     <section className="mold-overview" aria-label="金型情報">
       <div className="mold-name"><CatalogPicture id={product.id}/><div><h2>{product.name}</h2><p>{product.customer || "取引先未登録"}</p></div></div>
       <dl className="milestones">
-        <div><BoardIcon name="calendar"/><dt>納期</dt><dd>{product.dueDate.replaceAll("-", "/")}</dd></div>
+        <div><BoardIcon name="calendar"/><dt>納期</dt><dd>
+          {canEditDueDate
+            ? <MoldDueDate key={product.id + "-" + data.revision} product={product} revision={data.revision} demo={demo} />
+            : product.dueDate.replaceAll("-", "/")}
+        </dd></div>
         {catalog.filter(process => ["assembly", "trial"].includes(process.code)).map(process => {
           const tasks = moldTasks.filter(task => task.process === process.code);
           return <div key={process.code}><BoardIcon name={process.code === "assembly" ? "layers" : "overdue"}/><dt>{process.name}</dt><dd>{tasks.length ? tasks.map(task =>
