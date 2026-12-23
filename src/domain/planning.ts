@@ -44,6 +44,8 @@ export type PlanData = {
   tasks: Task[]; logs: WorkLog[]; calendar: Record<string, boolean>; revision: number;
 };
 export const BREAKS: [number, number][] = [[720, 770], [900, 910]];
+export const SHIFT_START = 530;
+export const SHIFT_END = 1060;
 const MINUTE = 60_000;
 export function dateKey(value: string | number | Date): string {
   const timestamp = value instanceof Date ? value.getTime() : typeof value === "number" ? value : new Date(value).getTime();
@@ -94,7 +96,7 @@ function workingWindows(day: string, task: Task, calendar: PlanData["calendar"])
   if (task.overnight) return [{ start: at(day, 0), end: at(addDays(day, 1), 0) }];
   if (!(day in calendar)) throw new Error(`${day} の会社カレンダーが未設定です。`);
   if (!calendar[day]) return [];
-  const intervals = task.breakRun ? [[530, 1060]] : [[530, 720], [770, 900], [910, 1060]];
+  const intervals = task.breakRun ? [[SHIFT_START, SHIFT_END]] : [[SHIFT_START, 720], [770, 900], [910, SHIFT_END]];
   return intervals.map(([start, end]) => ({ start: at(day, start), end: at(day, end) }));
 }
 function allocate(task: Task, startMs: number, calendar: PlanData["calendar"], busy: Segment[], startStepMinutes=1): Segment[] {

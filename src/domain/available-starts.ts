@@ -1,10 +1,12 @@
-import { at, localInput, movePriority, overlaps, placeAtRequestedStart, processCatalog, type PlanData, type Task } from "./planning.ts";
+import { at, fromLocalInput, localInput, movePriority, overlaps, placeAtRequestedStart, processCatalog, SHIFT_END, SHIFT_START, type PlanData, type Segment, type Task } from "./planning.ts";
+import { validDuration } from "./duration.ts";
 
 function machineBookings(tasks:Task[], task:Task) {
  const machine = tasks.filter(item=>item.id!==task.id && item.equipmentId===task.equipmentId && Boolean(task.equipmentId));
- const busy = machine.flatMap(item=>item.status==="completed"&&item.actualStart&&item.actualEnd
+ const busy = machine.flatMap(item=>(item.status==="completed"&&item.actualStart&&item.actualEnd
    ? [{start:item.actualStart,end:item.actualEnd}]
-   : item.segments.length ? item.segments : [{start:item.plannedStart,end:item.plannedEnd}]);
+   : item.segments.length ? item.segments : [{start:item.plannedStart,end:item.plannedEnd}])
+   .map(segment=>({...segment,partId:item.partId,taskId:item.id})));
  return {machine,busy};
 }
 
@@ -27,17 +29,79 @@ export function placeInMachineGap(data:Pick<PlanData,"tasks"|"calendar"|"process
 }
 
 export function availableStarts(day:string, task:Task, data:Pick<PlanData,"tasks"|"calendar">):string[] {
- if(!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(task.duration) || task.duration<=0)return [];
- const {busy}=machineBookings(data.tasks,task);
+ return startOptions(day,task,data.calendar,machineBookings(data.tasks,task).busy);
+}
+
+function startOptions(day:string,task:Task,calendar:PlanData["calendar"],busy:Segment[]) {
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day) || !validDuration(task.process,task.duration))return [];
  const result:string[]=[];
  for(let minute=0;minute<1440;minute+=30){
   const start=at(day,minute);
   // Skip occupied starts before allocating the full required duration.
   if(busy.some(segment=>overlaps(segment,{start,end:at(day,minute+1)})))continue;
   try{
-   const placed=placeAtRequestedStart({...task,earliestStart:start},data.calendar);
+   const placed=placeAtRequestedStart({...task,earliestStart:start},calendar);
    if(placed.plannedStart===start && !placed.segments.some(segment=>busy.some(other=>overlaps(segment,other))))result.push(localInput(start));
   }catch{ /* Missing calendar or invalid duration has no selectable start. */ }
  }
  return result;
+}
+
+type Booking = Segment & {partId:string;taskId:string};
+type Slot = Booking | (Segment & {starts:string[]});
+type Schedule = Pick<PlanData,"tasks"|"calendar">;
+
+// Bookings can overlap each other or cross midnight. Keep each visible, but
+// subtract their union when finding gaps. Display all timestamps in Japan time.
+export function machineDay(day:string,task:Task,data:Schedule) {
+ const rows:Slot[]=[];
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return {rows,options:[]};
+ const {busy}=machineBookings(data.tasks,task);
+ const options=startOptions(day,task,data.calendar,busy);
+ const date={start:at(day,0),end:at(day,1440)};
+ const until=Date.parse(task.overnight ? date.end : at(day,SHIFT_END));
+ let cursor=Date.parse(task.overnight ? date.start : at(day,SHIFT_START));
+ function addGap(limit:number) {
+   const end=Math.min(limit,until);
+   if(cursor>=end || (!task.overnight&&!data.calendar[day]))return;
+   const startIso=new Date(cursor).toISOString(),endIso=new Date(end).toISOString();
+   const from=localInput(startIso),to=localInput(endIso);
+   rows.push({start:startIso,end:endIso,starts:options.filter(value=>value>=from&&value<to)});
+ }
+ for(const item of busy.filter(b=>overlaps(b,date)).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start))){
+   addGap(Date.parse(item.start));
+   rows.push(item);
+   cursor=Math.max(cursor,Date.parse(item.end));
+ }
+ addGap(until);
+ return {rows,options};
+}
+
+export function checkMachineStart(value:string,task:Task,data:Schedule) {
+ const conflicts:(Booking & {overlap:Segment})[]=[];
+ let next="";
+ if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value)||!validDuration(task.process,task.duration))return {conflicts,next};
+ const start=fromLocalInput(value);
+ const requested={...task,earliestStart:start};
+ const {busy}=machineBookings(data.tasks,task);
+ // Test the user's actual input before the scheduler can move it out of a collision.
+ let segments=[{start,end:new Date(Date.parse(start)+task.duration*60000).toISOString()}];
+ if(!["machining","grinding","wire"].includes(task.process)){
+   try {segments=placeAtRequestedStart(requested,data.calendar).segments;}
+   catch {return {conflicts,next};}
+ }
+ for(const booked of busy){
+   for(const segment of segments){
+     if(!overlaps(booked,segment))continue;
+     conflicts.push({...booked,overlap:{
+       start:new Date(Math.max(Date.parse(booked.start),Date.parse(segment.start))).toISOString(),
+       end:new Date(Math.min(Date.parse(booked.end),Date.parse(segment.end))).toISOString(),
+     }});
+   }
+ }
+ conflicts.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
+ try {
+   next=localInput(placeAtRequestedStart(requested,data.calendar,30,busy).plannedStart);
+ } catch { /* Keep the conflict visible even when the calendar runs out. */ }
+ return {conflicts,next};
 }

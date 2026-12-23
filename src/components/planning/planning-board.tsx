@@ -7,7 +7,7 @@ import DashboardDetails from "./dashboard-details";
 import AutoPlateForm from "@/components/business/auto-plate-form";
 import PanScroll from "./pan-scroll";
 import {useOverdueAdjustment} from "./use-overdue-adjustment";
-import StartDateInput from "@/components/business/start-date-input";
+import StartDateInput, { ConflictDetails } from "@/components/business/start-date-input";
 import { placeInMachineGap } from "@/domain/available-starts";
 import { enteredDuration, usesDays, WORK_DAY_MINUTES } from "@/domain/duration";
 import { useEffect, useMemo, useState } from "react";
@@ -15,7 +15,7 @@ import Link from "next/link";
 import { BoardHeader, BoardIcon, BoardSummary, type SummaryKind } from "./board-header";
 import { TimeAxis, DayHeading, shortDate } from "./time-axis";
 import { taskChanges } from "@/domain/task-changes";
-import { moveConflicts, canReorderTask, propagateOrder } from "@/domain/reorder-tasks";
+import { inspectMove, canReorderTask, propagateOrder } from "@/domain/reorder-tasks";
 import {fullMachines} from "@/domain/full-machines";
 import MachineRows from "@/components/planning/machine-rows";
 import { barColors } from "./process-colors";
@@ -38,7 +38,7 @@ export default function PlanningBoard({ operatorDrag = false, initialData, initi
   const stagedBaseline = staged?.baseline;
   const canDrag = !database || operatorDrag || initialRole === "admin";
   useEffect(()=>{if(!stagedBaseline)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);},[stagedBaseline]);
-  const [pendingMove,setPendingMove]=useState<{sourceId:string;start:string;conflicts:Task[]}|null>(null);
+  const [pendingMove,setPendingMove]=useState<ReturnType<typeof inspectMove>>(null);
   const [listDrag,setListDrag]=useState<string|null>(null); const [listDrop,setListDrop]=useState<{id:string;after:boolean}|null>(null);
   const [draggedId,setDraggedId]=useState<string|null>(null);
   const [data, setData] = useState<PlanData>(()=>initialData?activePlan(initialData):createDemo());
@@ -101,13 +101,17 @@ export default function PlanningBoard({ operatorDrag = false, initialData, initi
    if(!dragEnabled)return;
    try{stage({kind:"list",sourceId,targetId,after});setNotice("一覧の加工順を変更し、ガントと後工程を再計算しました（未保存）。");}catch(cause){fail(cause);}
   }
-  function moveMachine(id:string,equipmentId:string,start:string){
-    if(!dragEnabled)return;
-    try{stage({kind:"machine",sourceId:id,equipmentId,start});setNotice(`加工機械を${data.equipment.find(machine=>machine.id===equipmentId)?.name}へ変更し、空き時間と後工程を再計算しました（未保存）。`);}catch(cause){fail(cause);}
+  function applyMachineMove(id:string,equipmentId:string,start:string){
+    try{stage({kind:"machine",sourceId:id,equipmentId,start});setPendingMove(null);setNotice(`加工機械を${data.equipment.find(machine=>machine.id===equipmentId)?.name}へ変更し、空き時間と後工程を再計算しました（未保存）。`);}catch(cause){fail(cause);}
   }
-  function moveTime(sourceId:string,start:string){
+  function moveTime(sourceId:string,start:string,destination?:string){
     if(!dragEnabled)return;
-    try{const conflicts=moveConflicts(data,sourceId,start);if(conflicts.length){setPendingMove({sourceId,start,conflicts});setError("");return;}applyMove(sourceId,start,"move");}catch(cause){fail(cause);}
+    try{
+      const collision=inspectMove(data,sourceId,start,destination);
+      if(collision){setPendingMove(collision);setError("");return;}
+      if(destination)applyMachineMove(sourceId,destination,start);
+      else applyMove(sourceId,start,"move");
+    }catch(cause){fail(cause);}
   }
   function applyMove(sourceId:string,start:string,mode:"move"|"shift"|"swap",targetId?:string){
     try{stage({kind:"time",sourceId,start,mode,targetId});setPendingMove(null);setNotice(mode==="move"?"選択した予定を移動しました。影響のない予定の時刻は維持しています（未保存）。":mode==="shift"?"移動先の加工順と後続予定を調整しました。前へ移動した場合はその位置に挿入しています（未保存）。":"加工順を入れ替え、後工程を再計算しました（未保存）。");}catch(cause){fail(cause);}
@@ -303,7 +307,7 @@ export default function PlanningBoard({ operatorDrag = false, initialData, initi
               onFilter={(process, machine) => {setActiveProcessFilter(process); setEquipmentFilter(machine); setShowFilters(true);}}
               emptyEquipmentId={groupMode === "machine" ? product.id : undefined}
               canReorder={dragEnabled}
-              draggedId={draggedId} onDrag={setDraggedId} onMove={moveTime} onMachineMove={moveMachine}
+              draggedId={draggedId} onDrag={setDraggedId} onMove={moveTime} onMachineMove={(id,machine,start)=>moveTime(id,start,machine)}
               tasks={tasks} data={data} days={days} dayWidth={dayWidth} timelineWidth={timelineWidth}
               windowStart={windowStart} windowEnd={windowEnd} selectedId={selectedId} conflicts={conflicts}
               basePath={basePath} onSelect={id => {setSelectedId(id); setTab(role === "operator" ? "actual" : "plan"); setError("");}}
@@ -314,7 +318,29 @@ export default function PlanningBoard({ operatorDrag = false, initialData, initi
       </div>
     </PanScroll>
     <footer className="chart-footer"><div className="legend">{PROCESSES.map((process) => <span key={process.code}><i style={{ background: barColors[process.code] ?? process.color }} />{process.name}</span>)}</div><span>◷ 8:50–17:40 / 実働7時間50分</span></footer></section><details className="bottom-note"><summary>ガントの操作方法</summary><p>工程名・機械名から詳細画面へ移動できます。バーをクリックすると予定・実績を編集できます。固定されていない未着手のバーは左右にドラッグして開始時刻を変更できます（30分単位）。加工順の変更は後工程にも反映します。背景を左右にドラッグすると横スクロールできます。未着手の終了超過は管理者画面で1時間ごとに自動調整・保存します。マシニング・自動研磨・ワイヤーは開始後、所要時間分を連続加工します（17:30開始・1時間なら18:30終了）。休日は会社カレンダーの設定です。</p></details></main></div>
-    {pendingMove&&<div className="modal-overlay"><section className="modal" role="dialog" aria-modal="true" aria-label="重なった予定の調整方法"><div className="panel-header"><h2>移動先に加工予定があります</h2><button className="icon-button" aria-label="移動を取消" onClick={()=>setPendingMove(null)}>×</button></div><p>移動希望：{dateTimeLabel(pendingMove.start)}。調整方法を選んでください。保存は最後にまとめて行えます。</p><div className="machine-task-list">{pendingMove.conflicts.map(task=><p key={task.id}><strong>{data.parts.find(part=>part.id===task.partId)?.name}</strong> · {dateTimeLabel(task.plannedStart)}〜{dateTimeLabel(task.plannedEnd)}</p>)}</div>{error&&<div className="inline-error">{error}</div>}<div className="modal-actions"><button className="button" onClick={()=>setPendingMove(null)}>移動を取消</button><button className="button" disabled={!pendingMove.conflicts.every(canReorderTask)} onClick={()=>applyMove(pendingMove.sourceId,pendingMove.start,"swap",pendingMove.conflicts[0].id)}>加工順を入れ替える</button><button className="button primary" onClick={()=>applyMove(pendingMove.sourceId,pendingMove.start,"shift")}>移動して後続をずらす</button></div><p className="help-text">入れ替え：最初に重なる予定と加工順位を交換。後続をずらす：前へ移動する場合は移動先の前に挿入し、重なる後続予定を遅らせます。後ろへ移動する場合は加工順を維持して後続も遅らせます。固定・作業中・完了済みは維持します。</p></section></div>}
+    {pendingMove&&<div className="modal-overlay"><section className="modal" role="dialog" aria-modal="true" aria-label="重なった予定の調整方法">
+      <div className="panel-header"><h2>移動先に加工予定があります</h2><button className="icon-button" aria-label="移動を取消" onClick={()=>setPendingMove(null)}>×</button></div>
+      <p>{data.equipment.find(item=>item.id===pendingMove.equipmentId)?.name} ・ 移動希望 {dateTimeLabel(pendingMove.start)}</p>
+      <div className="inline-error" role="alert">
+        <ConflictDetails data={data} day={localInput(pendingMove.start).slice(0,10)} conflicts={pendingMove.check.conflicts}/>
+      </div>
+      {error&&<div className="inline-error">{error}</div>}
+      {pendingMove.check.next&&<button className="button primary" onClick={()=>{
+        const next=fromLocalInput(pendingMove.check.next);
+        if(pendingMove.destination)applyMachineMove(pendingMove.sourceId,pendingMove.destination,next);
+        else applyMove(pendingMove.sourceId,next,"move");
+      }}>次の空き {dateTimeLabel(fromLocalInput(pendingMove.check.next))}から開始</button>}
+      <div className="modal-actions">
+        <button className="button" onClick={()=>setPendingMove(null)}>移動を取消</button>
+        {pendingMove.destination ?
+          <button className="button" onClick={()=>applyMachineMove(pendingMove.sourceId,pendingMove.equipmentId,pendingMove.start)}>指定時刻で機械を変更して再計算</button> :
+          <>
+            <button className="button" disabled={!pendingMove.conflicts.every(canReorderTask)} onClick={()=>applyMove(pendingMove.sourceId,pendingMove.start,"swap",pendingMove.conflicts[0].id)}>加工順を入れ替える</button>
+            <button className="button primary" onClick={()=>applyMove(pendingMove.sourceId,pendingMove.start,"shift")}>移動して後続をずらす</button>
+          </>}
+      </div>
+      <p className="help-text">固定・作業中・完了済みの予定は維持します。保存前に変更内容をまとめて確認できます。</p>
+    </section></div>}
     {dashboardDetail&&<DashboardDetails kind={dashboardDetail} data={data} basePath={basePath} onClose={()=>setDashboardDetail(null)} onSelect={id=>{setDashboardDetail(null);setSelectedId(id);setTab(role==="operator"?"actual":"plan");setError("");}} />}
     {rowTaskIds && <div className="modal-overlay"><section className="modal" role="dialog" aria-modal="true" aria-label="加工予定一覧"><div className="panel-header"><h2>加工予定一覧</h2><button className="icon-button" aria-label="閉じる" onClick={()=>setRowTaskIds(null)}>×</button></div><p className="help-text">固定されていない未着手の予定は上下にドラッグして加工順を変更できます。ガントに即時反映します。変更後は一覧下部の保存ボタンから確認・保存できます。</p>{error&&<div className="inline-error">{error}</div>}<div className="machine-task-list">{[...rowTaskIds].sort((a,b)=>{const first=data.tasks.find(task=>task.id===a),second=data.tasks.find(task=>task.id===b);return first&&second?(first.status==="pending"&&second.status==="pending"?first.priority-second.priority:first.status==="pending"?1:second.status==="pending"?-1:Date.parse(first.plannedStart)-Date.parse(second.plannedStart)):0;}).map(id=>{const task=data.tasks.find(task=>task.id===id);if(!task)return null;const part=data.parts.find(part=>part.id===task.partId)!;return <button key={id} className={`button schedule-list-item ${task.status} ${listDrag===id?"dragging-bar":""} ${listDrop?.id===id?(listDrop.after?"list-drop-after":"list-drop-before"):""}`} draggable={dragEnabled&&canReorderTask(task)&&!task.actualStart&&!data.logs.some(log=>log.taskId===id)} onDragStart={event=>{event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("application/x-kanagata-list-task",id);setListDrag(id);}} onDragEnd={()=>{setListDrag(null);setListDrop(null);}} onDragOver={event=>{const source=data.tasks.find(item=>item.id===listDrag);if(!source||source.id===id||source.equipmentId!==task.equipmentId||!canReorderTask(task)||task.actualStart||data.logs.some(log=>log.taskId===id))return;event.preventDefault();const rect=event.currentTarget.getBoundingClientRect();setListDrop({id,after:event.clientY>rect.top+rect.height/2});}} onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setListDrop(null);}} onDrop={event=>{event.preventDefault();const source=event.dataTransfer.getData("application/x-kanagata-list-task");if(source===listDrag&&listDrop?.id===id)reorderFromList(source,id,listDrop.after);setListDrag(null);setListDrop(null);}} onClick={()=>{setSelectedId(id);setRowTaskIds(null);setTab(role==="operator"?"actual":"plan");setError("");}}><strong>{part.name}</strong><span>{dateTimeLabel(task.plannedStart)} ～ {dateTimeLabel(task.plannedEnd)}</span><small>{STATUS[task.status]} / {data.workers.find(worker=>worker.id===task.workerId)?.name}{task.equipmentId&&task.status!=="completed"?` / 加工順 ${task.priority}`:""}</small></button>;})}</div>{stagedBaseline&&rowTaskIds.some(id=>{const task=data.tasks.find(task=>task.id===id);return task&&taskChanges(stagedBaseline.tasks.find(old=>old.id===id),task).length>0;})&&<div className="modal-actions"><button className="button primary" disabled={!dragEnabled} onClick={()=>{setDraft({drag:true,data,revision:data.revision,title:"予定一覧で変更した日程の確認"});setAcknowledged(false);setError("");setRowTaskIds(null);}}>保存</button></div>}</section></div>}
     {selected && <div className="panel-overlay" onClick={() => setSelectedId(null)}><aside className="detail-panel" onClick={(event) => event.stopPropagation()}><div className="panel-header"><div><div className="eyebrow">TASK DETAIL</div><h2>{PROCESSES.find((process) => process.code === selected.process)?.name}</h2></div><button className="icon-button" aria-label="工程詳細を閉じる" onClick={() => setSelectedId(null)}>×</button></div><div className="task-context"><strong>{productFor(selected).name}</strong><span>{data.parts.find((part) => part.id === selected.partId)?.name}</span><span className={`status-chip ${selected.status}`}>{STATUS[selected.status]}</span></div>{data.parts.find(part=>part.id===selected.partId)?.repairItems?.map((item,index)=><div className="repair-detail" key={index}><strong>{item.kind} × {item.quantity}</strong><span>{item.moldName}{item.dueDate && ` ／ 納期 ${item.dueDate}`}</span></div>)}<div className="panel-tabs"><button className={tab === "plan" ? "active" : ""} onClick={() => setTab("plan")}>予定</button><button className={tab === "actual" ? "active" : ""} onClick={() => setTab("actual")}>実績入力</button></div><div className="panel-body">{error && <div className="inline-error" role="alert">{error}</div>}

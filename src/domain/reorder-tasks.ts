@@ -1,4 +1,5 @@
-import { movePriority, overlaps, placeAtRequestedStart, processCatalog, type PlanData, type Task } from "./planning.ts";
+import { localInput, movePriority, placeAtRequestedStart, processCatalog, type PlanData, type Task } from "./planning.ts";
+import { checkMachineStart } from "./available-starts.ts";
 
 export function canReorderTask(task:Task):boolean {
  return Boolean(task.equipmentId) && task.status==="pending" && !task.fixed;
@@ -6,11 +7,20 @@ export function canReorderTask(task:Task):boolean {
 
 export function canMoveTask(task:Task):boolean { return task.status==="pending"&&!task.fixed; }
 
-export function moveConflicts(data:PlanData,sourceId:string,start:string):Task[] {
+export function inspectMove(data:PlanData,sourceId:string,start:string,destination?:string) {
  const source=data.tasks.find(task=>task.id===sourceId);
- if(!source||!source.equipmentId)return [];
- const placed=placeAtRequestedStart({...source,earliestStart:start},data.calendar);
- return data.tasks.filter(task=>task.id!==sourceId&&task.equipmentId===source.equipmentId&&placed.segments.some(segment=>(task.status==="completed"&&task.actualStart&&task.actualEnd?[{start:task.actualStart,end:task.actualEnd}]:task.segments.length?task.segments:[{start:task.plannedStart,end:task.plannedEnd}]).some(other=>overlaps(segment,other)))).sort((a,b)=>Date.parse(a.plannedStart)-Date.parse(b.plannedStart));
+ if(!source?.equipmentId)return null;
+ const equipmentId=destination??source.equipmentId;
+ const placed=placeAtRequestedStart({...source,equipmentId,earliestStart:start},data.calendar,destination?30:1);
+ const check=checkMachineStart(localInput(placed.plannedStart),placed,data);
+ if(!check.conflicts.length)return null;
+ const ids=new Set(check.conflicts.map(item=>item.taskId));
+ const conflicts=data.tasks.filter(task=>ids.has(task.id)).sort((a,b)=>Date.parse(a.plannedStart)-Date.parse(b.plannedStart));
+ return {sourceId,start,equipmentId,destination,conflicts,check};
+}
+
+export function moveConflicts(data:PlanData,sourceId:string,start:string):Task[] {
+ return inspectMove(data,sourceId,start)?.conflicts??[];
 }
 
 export function resolveTimeMove(data:PlanData,sourceId:string,start:string,mode:"move"|"shift"|"swap",targetId?:string):PlanData {

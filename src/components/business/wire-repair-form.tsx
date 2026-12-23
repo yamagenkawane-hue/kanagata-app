@@ -62,11 +62,11 @@ export default function WireRepairForm({data,startDate,basePath,onSave,onClose}:
         <header><h3>加工予定 {index+1}</h3>{groups.length>1&&<button type="button" onClick={()=>setGroups(groups.filter(g=>g.id!==group.id))}>この予定を削除</button>}</header>
         <div className="repair-job-body"><div className="repair-conditions">
           <label>使用機械<select name={group.id+"-machine"} required>{machines.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
-          <label>開始可能日時<StartDateInput name={group.id+"-start"} defaultValue={startDate+"T09:00"} required /></label>
           <DurationField name={group.id+"-duration"} />
           <label>担当者<select name={group.id+"-worker"} required>{workers.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
           <label className="repair-night">夜間加工<span><input type="checkbox" name={group.id+"-night"} /> 許可する</span></label>
           <label>納期<input aria-label="納期（任意）" type="date" name={group.id+"-due"} /></label>
+          <label className="repair-start">開始可能日時<StartDateInput data={data} repairPrefix={group.id+"-"} name={group.id+"-start"} defaultValue={startDate+"T09:00"} required /></label>
         </div>
         <table className="repair-items"><thead><tr><th>種類</th><th>対象の金型</th><th>数量</th></tr></thead><tbody>{group.rows.map(id=><RepairItemFields key={id} data={data} prefix={id+"-"} remove={group.rows.length>1?()=>setGroups(groups.map(g=>g.id===group.id?{...g,rows:g.rows.filter(r=>r!==id)}:g)):undefined} />)}</tbody></table>
         <button type="button" className="repair-action" disabled={group.rows.length>=100} onClick={()=>{const id=nextId.current++;setGroups(groups.map(g=>g.id===group.id?{...g,rows:[...g.rows,id]}:g));}}>＋ この加工に部品を追加</button>
