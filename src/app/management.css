@@ -189,6 +189,24 @@ body > .board-header, .management-page, .login-screen {
 .bom-item small { font-weight: 500; color: var(--muted); }
 .table-buttons { gap: 12px; }
 .bom-table .state-tag { min-width: 40px; }
+.bom-table .lot-toggle {
+  display: flex; align-items: center; gap: 6px; margin: 4px auto 0; padding: 4px 9px;
+  background: #edf4ff; border: 1px solid #c7dbfc; border-radius: 6px;
+  color: #064cb8; font-size: .87em; font-weight: 650; white-space: nowrap; cursor: pointer;
+}
+.bom-table .lot-toggle:hover, .bom-table .lot-toggle[aria-expanded="true"] { background: #dbeaff; border-color: #82aff5; }
+.bom-table .lot-breakdown > td { padding: 0 16px 14px; background: #f5f9ff; }
+.lot-group { padding: 12px 16px 0; margin-left: 12px; border-left: 3px solid #76a8f9; }
+.lot-group > strong { color: #31567f; font-size: .9em; }
+.lot-line {
+  display: grid; grid-template-columns: minmax(10em,1fr) max-content 3fr max-content;
+  gap: 22px; align-items: center; padding: 11px 0; overflow-wrap: anywhere;
+}
+.lot-line + .lot-line { border-top: 1px solid #dbe6f5; }
+.lot-route { display: flex; gap: 10px 20px; flex-wrap: wrap; font-size: .94em; }
+.lot-route span { display: grid; gap: 2px; }
+.lot-route small { color: #425e7c; font-size: .92em; font-variant-numeric: tabular-nums; }
+.bom-table .lot-section th { background: #e4efff; color: #1c365b; text-align: left; }
 .staff-icon { display: inline-grid; place-items: center; background: #e7f0ff; color: #1857b3; width: 34px; height: 34px; border-radius: 50%; vertical-align: middle; margin-right: 12px; }
 .management-page .state-tag.done, .management-page .state-tag.enabled { background: #d9f7e9; color: #00623e; }
 .management-page .state-tag.running { background: #dbeaff; color: #004aba; }

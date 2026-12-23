@@ -1,6 +1,6 @@
 "use client";
-import BomArrivalDate from "./bom-arrival-date";
-import { procurementNames, procurementOf } from "@/domain/mold-readiness";
+import BomTable from "./bom-table";
+import { bomList } from "@/domain/bom-list";
 import { useRef, useState } from "react";
 import EstimateSettingsForm from "./estimate-settings";
 import LoginUserForm from "./login-user-form";
@@ -15,7 +15,6 @@ import { CatalogPicture } from "./catalog-picture";
 import { useRouter } from "next/navigation";
 import { processCatalog, type PlanData, type BomItem, type Product, type Equipment, type Worker, type Part, type BomCategory, type BomName, minutesLabel, workMinutesByDay } from "@/domain/planning";
 import { mutateBusiness } from "@/lib/business/client";
-import { remainingQuantity } from "@/domain/business";
 type Entity="process"|"product"|"bom"|"equipment"|"user"|"part"|"category"|"bomName";
 type EditRow=Partial<Product&BomItem&Equipment&Worker&Part&BomCategory&BomName>;
 const entityNames: Record<Entity, string> = { process: "工程", product: "金型", bom: "BOM項目", equipment: "設備", user: "利用者", part: "製作ロット", category: "区分", bomName: "BOM名称" };
@@ -68,14 +67,12 @@ export default function Management({initialData,role,section,productId,basePath=
    {entity!=="user"&&<button className={`button small${hidden?"":" danger"}`} disabled={!writable||busy} onClick={()=>setConfirmation({entity,row,label:hidden?"再表示・再開":"削除（非表示・使用停止）"})}>{!hidden && <BoardIcon name="trash"/>}{hidden?"再表示":"削除"}</button>}</div>;}
  async function importExcel(event:React.ChangeEvent<HTMLInputElement>){const file=event.target.files?.[0];if(!file)return;setCalendarFileName(file.name);setBusy(true);setError("");try{const form=new FormData();form.set("file",file);const response=await fetch("/api/calendar-import",{method:"POST",body:form});const result=await response.json();if(!response.ok)throw new Error(result.error);setImportRows(result.days);}catch(cause){setError(cause instanceof Error?cause.message:"Excelを読み込めませんでした");}finally{setBusy(false);event.target.value="";}}
  const [search, setSearch] = useState("");
- const [showLots, setShowLots] = useState(false);
  const query = search.normalize("NFKC").trim().toLowerCase();
  const matches = (...values: (string | undefined)[]) => !query || values.some(value => value?.normalize("NFKC").toLowerCase().includes(query));
  const moldName = (id?: string) => data.products.find(p => p.id === id)?.name;
  const processInfo = (code: string) => PROCESSES.find(p => p.code === code);
  const categoryName = (id?: string) => data.categories?.find(c => c.id === id)?.name;
- const bom = (data.bom ?? []).filter(x => (!productId || x.productId === productId) && (showHidden || !x.archived) && matches(x.name, moldName(x.productId)));
- const lots = product ? data.parts.filter(x => x.productId === product.id && (showHidden || !x.archived) && matches(x.name, product.name)) : [];
+ const {rows,standalone} = section==="bom" ? bomList(data,productId,showHidden,query) : {rows:[],standalone:[]};
  const workers = data.workers.filter(x => matches(x.name));
  const logs = query && section === "actuals" ? data.logs.filter(log => {
    const task = data.tasks.find(t => t.id === log.taskId);
@@ -97,7 +94,7 @@ export default function Management({initialData,role,section,productId,basePath=
  const months = [...new Set(calendar.map(([date]) => date.slice(0, 7)))];
  const month = months.includes(calendarMonth) ? calendarMonth : "";
  const days = calendar.filter(([date]) => date.startsWith(month));
- const counts: Record<string, number> = { products: products.length, equipment: equipment.length, bom: showLots ? lots.length : bom.length, users: workers.length, "bom-names": names.length, actuals: logs.length, calendar: days.length };
+ const counts: Record<string, number> = { products: products.length, equipment: equipment.length, bom: rows.length + standalone.length, users: workers.length, "bom-names": names.length, actuals: logs.length, calendar: days.length };
  const editTitle = edit && entityNames[edit.entity] + (edit.row.id ? "を編集" : "を登録");
  const bomPath = basePath + "/bom";
  return <>
@@ -122,10 +119,7 @@ export default function Management({initialData,role,section,productId,basePath=
      </div>
    </div>
    {(section === "bom" || section === "bom-names") && <nav className="bom-tabs" aria-label="BOMメニュー">
-     {section === "bom" ? <>
-       <button aria-pressed={!showLots} onClick={() => setShowLots(false)}>必要プレート・パーツ</button>
-       {product && <button aria-pressed={showLots} onClick={() => setShowLots(true)}>製作ロット</button>}
-     </> : <Link href={bomPath}>必要プレート・パーツ</Link>}
+     <Link href={productId ? bomPath+"?product="+encodeURIComponent(productId) : bomPath} aria-current={section==="bom"?"page":undefined}>必要プレート・パーツ</Link>
      <Link href={basePath + "/bom-names"} aria-current={section === "bom-names" ? "page" : undefined}>BOM名称リスト</Link>
    </nav>}
  {error&&<div className="inline-error" role="alert">{error}</div>}{notice&&<div className="message success" role="status">{notice}</div>}{busy&&<p role="status">処理中…</p>}
@@ -155,25 +149,9 @@ export default function Management({initialData,role,section,productId,basePath=
      <footer>{buttons("product", x)}<Link href={bomPath + "?product=" + x.id}>BOMを設定 →</Link></footer>
    </article>)}
  </div>}
- {product && showLots && <table className="management-table"><thead><tr><th>名称</th><th>数量</th><th>工程</th><th>操作</th></tr></thead><tbody>{lots.map(x=><tr key={x.id}><td>{x.name}{x.archived&&"（取消）"}</td><td>{x.quantity}</td><td>{x.processes?.map(code=>PROCESSES.find(p=>p.code===code)?.name).join(" → ")}</td><td>{buttons("part",x)}</td></tr>)}</tbody></table>}
-
- {section === "bom" && !showLots && <div className="table-scroll">
-   <table className="management-table bom-table">
-     <thead><tr>{!product && <th>金型</th>}<th>名称・区分</th><th>必要数量</th><th>予定登録済み</th><th>未登録</th><th>調達区分・対象工程</th><th>操作</th></tr></thead>
-     <tbody>{bom.map(x => {
-       const remaining = remainingQuantity(data, x.id);
-       return <tr key={x.id}>
-         {!product && <td>{moldName(x.productId)}</td>}
-         <td><div className="bom-item"><span className={"kind-tag " + x.kind}>{categoryName(x.categoryId) ?? (x.kind === "plate" ? "プレート" : "パーツ")}</span>
-           <strong>{x.name}{x.archived && "（非表示）"}{x.widthMm && x.lengthMm ? <small>{x.widthMm} × {x.lengthMm} mm</small> : null}</strong></div></td>
-         <td>{x.quantity}</td><td>{x.processes.length ? x.quantity - remaining : "対象外"}</td>
-         <td>{x.processes.length ? <span className={remaining > 0 ? "state-tag pending" : "state-tag done"}>{remaining}</span> : "対象外"}</td>
-         <td>{procurementNames[procurementOf(x)]}{x.processes.length ? <div className="process-tags">{x.processes.map(processTag)}</div> : <div><BomArrivalDate key={data.revision} item={x} revision={data.revision} editable={writable&&!busy} onSaved={saved=>{setData(saved);setError("");setNotice(x.name+"の入荷状況を保存しました");}} /></div>}</td>
-         <td><div className="table-buttons">{buttons("bom", x)}</div></td>
-       </tr>;
-     })}</tbody>
-   </table>
- </div>}
+ {section==="bom" && <BomTable key={JSON.stringify([productId,query])}
+   data={data} rows={rows} standalone={standalone} showProduct={!product} editable={writable&&!busy}
+   actions={buttons} processTag={processTag} onSaved={(saved,name)=>{setData(saved);setError("");setNotice(name+"の入荷状況を保存しました");}} />}
  {product && <section className="entity-card bom-product"><div><h2>金型情報</h2><p>{product.customer} / 納期 {product.dueDate}</p>{product.notes && <p>{product.notes}</p>}</div>{buttons("product",product)}<div className="row-actions"><Link href={`${basePath}/mold-details/${product.id}`}>金型詳細へ</Link><Link href={`${basePath}/bom`}>すべての金型のBOMを表示</Link></div></section>}
  {section==="bom"&&<EstimateSettingsForm key={data.revision} data={data} disabled={!writable||busy} onSave={value=>void save("master",value,"estimates")} />}
  {section === "equipment" && <div className="entity-grid">
