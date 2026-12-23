@@ -97,7 +97,6 @@ export function AppHeader({ basePath, database = basePath !== "/demo", role, onR
       </>}>
         <strong>{identity}</strong>
         {account?.hosted && <Link href="/workspace/history" prefetch={false}>操作履歴</Link>}
-        <Link href={basePath+"/bom-names"}>BOM名称リスト</Link>
         {database ? <><Link href="/workspace/readiness">運用確認</Link><LogoutButton/></> : <Link href="/login">ログイン</Link>}
       </Dropdown>
     </header>
