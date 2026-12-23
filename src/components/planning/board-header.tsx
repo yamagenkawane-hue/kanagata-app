@@ -109,9 +109,9 @@ export function BoardHeader({ basePath, database, role, onRoleChange, title, chi
     <div className="board-title">
       <h1>{title}</h1>
       {!database && <span>デモの変更は再読み込みで消えます。</span>}
-      {role === "admin" && <Dropdown label="予定を追加" trigger={<>＋ 予定を追加 <BoardIcon name="arrow"/></>}>
+      <Dropdown label="予定を追加" trigger={<>＋ 予定を追加 <BoardIcon name="arrow"/></>}>
         {children}
-      </Dropdown>}
+      </Dropdown>
     </div>
   </>;
 }

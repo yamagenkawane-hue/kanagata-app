@@ -1,4 +1,4 @@
-import { at, BREAKS, type PlanData } from "./planning.ts";
+import { maintenanceBlocks, at, BREAKS, type PlanData } from "./planning.ts";
 
 const requiredMinutes = 60;
 export function fullMachines(data: PlanData, days: string[]): Set<string> {
@@ -19,7 +19,7 @@ export function fullMachines(data: PlanData, days: string[]): Set<string> {
         ? [{start: task.actualStart, end: task.actualEnd}]
         : task.segments.length ? task.segments : [{start: task.plannedStart, end: task.plannedEnd}];
       return intervals.map(interval => ({start: Date.parse(interval.start), end: Date.parse(interval.end)}));
-    }).sort((a,b) => a.start - b.start);
+    }).concat(maintenanceBlocks(data,machine.id).map(m=>({start:Date.parse(m.start),end:Date.parse(m.end)}))).sort((a,b) => a.start - b.start);
     const continuous = ["machining","grinding","wire"].includes(machine.process);
     let index = 0;
     const available = slots.some(slot => {

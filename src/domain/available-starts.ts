@@ -1,19 +1,20 @@
-import { at, fromLocalInput, localInput, movePriority, overlaps, placeAtRequestedStart, processCatalog, SHIFT_END, SHIFT_START, type PlanData, type Segment, type Task } from "./planning.ts";
+import { maintenanceBlocks, at, fromLocalInput, localInput, movePriority, overlaps, placeAtRequestedStart, processCatalog, SHIFT_END, SHIFT_START, type PlanData, type Segment, type Task } from "./planning.ts";
 import { validDuration } from "./duration.ts";
 
-function machineBookings(tasks:Task[], task:Task) {
- const machine = tasks.filter(item=>item.id!==task.id && item.equipmentId===task.equipmentId && Boolean(task.equipmentId));
+function machineBookings(data:Pick<PlanData,"tasks"|"maintenance">, task:Task) {
+ const machine = data.tasks.filter(item=>item.id!==task.id && item.equipmentId===task.equipmentId && Boolean(task.equipmentId));
  const busy = machine.flatMap(item=>(item.status==="completed"&&item.actualStart&&item.actualEnd
    ? [{start:item.actualStart,end:item.actualEnd}]
    : item.segments.length ? item.segments : [{start:item.plannedStart,end:item.plannedEnd}])
    .map(segment=>({...segment,partId:item.partId,taskId:item.id})));
+ busy.push(...maintenanceBlocks(data,task.equipmentId));
  return {machine,busy};
 }
 
 // The scheduler respects queue order even when a later reservation leaves a gap.
 // Give an ordinary booking the rank of the slot it can actually occupy.
-export function placeInMachineGap(data:Pick<PlanData,"tasks"|"calendar"|"processes">, task:Task, notBefore=task.earliestStart) {
- const {machine,busy} = machineBookings(data.tasks,task);
+export function placeInMachineGap(data:Pick<PlanData,"tasks"|"maintenance"|"calendar"|"processes">, task:Task, notBefore=task.earliestStart) {
+ const {machine,busy} = machineBookings(data,task);
  const order = processCatalog(data).map(process=>process.code);
  const preceding = data.tasks.filter(item=>item.partId===task.partId &&
    order.indexOf(item.process)<order.indexOf(task.process));
@@ -28,8 +29,8 @@ export function placeInMachineGap(data:Pick<PlanData,"tasks"|"calendar"|"process
  return {tasks:movePriority(tasks,task.id,next<0 ? queue.length+1 : next+1),end:placed.plannedEnd};
 }
 
-export function availableStarts(day:string, task:Task, data:Pick<PlanData,"tasks"|"calendar">):string[] {
- return startOptions(day,task,data.calendar,machineBookings(data.tasks,task).busy);
+export function availableStarts(day:string, task:Task, data:Pick<PlanData,"tasks"|"maintenance"|"calendar">):string[] {
+ return startOptions(day,task,data.calendar,machineBookings(data,task).busy);
 }
 
 function startOptions(day:string,task:Task,calendar:PlanData["calendar"],busy:Segment[]) {
@@ -49,14 +50,14 @@ function startOptions(day:string,task:Task,calendar:PlanData["calendar"],busy:Se
 
 type Booking = Segment & {partId:string;taskId:string};
 type Slot = Booking | (Segment & {starts:string[]});
-type Schedule = Pick<PlanData,"tasks"|"calendar">;
+type Schedule = Pick<PlanData,"tasks"|"maintenance"|"calendar">;
 
 // Bookings can overlap each other or cross midnight. Keep each visible, but
 // subtract their union when finding gaps. Display all timestamps in Japan time.
 export function machineDay(day:string,task:Task,data:Schedule) {
  const rows:Slot[]=[];
  if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return {rows,options:[]};
- const {busy}=machineBookings(data.tasks,task);
+ const {busy}=machineBookings(data,task);
  const options=startOptions(day,task,data.calendar,busy);
  const date={start:at(day,0),end:at(day,1440)};
  const until=Date.parse(task.overnight ? date.end : at(day,SHIFT_END));
@@ -83,7 +84,7 @@ export function checkMachineStart(value:string,task:Task,data:Schedule) {
  if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value)||!validDuration(task.process,task.duration))return {conflicts,next};
  const start=fromLocalInput(value);
  const requested={...task,earliestStart:start};
- const {busy}=machineBookings(data.tasks,task);
+ const {busy}=machineBookings(data,task);
  // Test the user's actual input before the scheduler can move it out of a collision.
  let segments=[{start,end:new Date(Date.parse(start)+task.duration*60000).toISOString()}];
  if(!["machining","grinding","wire"].includes(task.process)){

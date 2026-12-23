@@ -1,9 +1,9 @@
-import { schedule, type PlanData } from "./planning.ts";
+import { heldByStop, schedule, type PlanData } from "./planning.ts";
 import { taskChanges } from "./task-changes.ts";
 
 export function adjustOverduePlans(data:PlanData,now:number){
  if(!Number.isFinite(now))throw new Error("現在日時を確認できません。");
- const protectedIds=new Set(data.tasks.filter(task=>task.fixed||task.status!=="pending"||task.actualStart||data.logs.some(log=>log.taskId===task.id)).map(task=>task.id));
+ const protectedIds=new Set(data.tasks.filter(task=>heldByStop(data,task)||task.fixed||task.status!=="pending"||task.actualStart||data.logs.some(log=>log.taskId===task.id)).map(task=>task.id));
  const overdue=data.tasks.filter(task=>!protectedIds.has(task.id)&&Number.isFinite(Date.parse(task.plannedEnd))&&Date.parse(task.plannedEnd)<=now);
  if(!overdue.length)return {data,changed:[],overdueIds:[] as string[]};
  const ids=new Set(overdue.map(task=>task.id));

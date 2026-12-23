@@ -19,6 +19,7 @@ export async function transaction<T>(work:(client:PoolClient)=>Promise<T>) {
 }
 
 const commands={
+  save_maintenance:{sql:"select public.save_maintenance(null,$1,$2,$3,$4) as value",keys:["actor_id","payload","changes","expected"]},
   read_planning:{sql:"select public.read_planning() as value",keys:[]},
   commit_plan:{sql:"select public.commit_plan($1,$2,$3) as value",keys:["payload","expected","accept_overlap"]},
   resolve_machine_overlap:{sql:"select public.resolve_machine_overlap($1,$2) as value",keys:["payload","expected"]},
@@ -33,7 +34,7 @@ export function planningClient(userId:string) {
     try {
       const data=await transaction(async client=>{
         await client.query("select set_config('request.jwt.claim.sub',$1,true)",[userId]);
-        return (await client.query(command.sql,command.keys.map(key=>args[key]))).rows[0].value;
+        return (await client.query(command.sql,command.keys.map(key=>key==="changes"?JSON.stringify(args[key]):args[key]))).rows[0].value;
       });
       return {data,error:null};
     } catch(cause) {

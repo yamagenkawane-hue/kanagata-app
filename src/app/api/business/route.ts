@@ -1,3 +1,4 @@
+import { maintenanceSchema, previewMaintenance } from "@/domain/maintenance";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { boundedBody, sameOrigin } from "@/lib/business/http";
@@ -21,8 +22,25 @@ export async function POST(request:Request){
   if(!sameOrigin(request)) throw new BusinessError("許可されていない要求です",403);
   let raw:string;try{raw=new TextDecoder().decode(await boundedBody(request,5_000_000));}catch{throw new BusinessError("送信データが大きすぎます",413);}
   let parsed:unknown;try{parsed=JSON.parse(raw);}catch{throw new BusinessError("JSONの形式が不正です");}
-  const input=z.object({operation:z.enum(["master","plan","actual","deleteActual","seed","resolveOverlap","drag"]),expected:z.number().int().positive(),entity:z.string().optional(),payload:z.unknown(),acceptOverlap:z.boolean().optional()}).parse(parsed);
+  const input=z.object({operation:z.enum(["master","plan","actual","deleteActual","seed","resolveOverlap","drag","maintenance"]),expected:z.number().int().positive(),entity:z.string().optional(),payload:z.unknown(),acceptOverlap:z.boolean().optional()}).parse(parsed);
   const context=await businessContext();
+  if (input.operation === "maintenance") {
+    const payload=maintenanceSchema.parse(input.payload);
+    const snapshot=await readPlanning(context.client);
+    if(snapshot.revision!==input.expected)throw new BusinessError("他の利用者が更新しました。再読み込みしてください。",409);
+    let changes;
+    try { changes=previewMaintenance(activePlan(snapshot),payload).changes; }
+    catch(cause){throw new BusinessError(cause instanceof Error?cause.message:"停止日時を確認してください。");}
+    const args={payload,changes,expected:input.expected,actor_id:context.userId};
+    const result=context.hosted
+      ? await createSupabaseAdmin().rpc("save_maintenance",{...args,session_hash:null})
+      : await context.client.rpc("save_maintenance",args);
+    if(result.error){
+      if(["PT409","40001"].includes(result.error.code))throw new BusinessError("他の利用者が更新しました。再読み込みしてください。",409);
+      throw new BusinessError(result.error.code==="P0001"?result.error.message:"メンテナンスを保存できません。DB設定とログイン状態を確認してください。");
+    }
+    return NextResponse.json({data:await readPlanning(context.client)},{headers});
+  }
   if (input.operation === "drag") {
     if (process.env.DATABASE_URL || context.role !== "operator" || input.acceptOverlap) throw new BusinessError("許可されていない予定変更です。",403);
     const moves = dragSchema.safeParse(input.payload);

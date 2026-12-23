@@ -126,7 +126,18 @@ test("名前ログインの権限、セッション失効、役割変更の制�
     const actions = await db.query<{action:string}>("select after_data->>'action' as action from public.change_logs where entity_type='history:work_logs' and entity_id=$1",[logId]);
     assert.deepEqual(actions.rows.map(x=>x.action).sort(),["登録","削除"].sort());
     await db.exec("reset request.jwt.claim.sub; set role service_role");
+    const current=await request("read") as PlanData;
+    const stop={action:"create",id:randomUUID(),equipmentId:first.equipmentId,workerId:admin,
+      kind:"定期点検",start:"2040-01-02T00:00:00Z",end:"2040-01-02T02:00:00Z",notes:""};
+    const saveStop=()=>db.query("select public.save_maintenance($1,null,$2,'[]',$3)",[token,stop,current.revision]);
+    await saveStop();
+    assert.equal((await request("read") as PlanData).maintenance?.[0].id,stop.id);
+    await db.exec("reset role");
+    const stopLog=await db.query<{actor_id:string}>("select actor_id from public.change_logs where entity_type='history:machine_maintenance' and entity_id=$1 and after_data->>'operator'='true'",[stop.id]);
+    assert.equal(stopLog.rows[0].actor_id,admin);
+    await db.exec("set role service_role");
     await request("logout");
+    await assert.rejects(saveStop(),/Invalid session/);
     await assert.rejects(request("member"),/Invalid session/);
     await request("login",operator);
     await db.exec("reset role");

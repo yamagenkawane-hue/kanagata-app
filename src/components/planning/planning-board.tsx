@@ -1,5 +1,7 @@
 "use client";
 import {resolveMachineOverlap} from "@/domain/resolve-machine-overlap";
+import { MaintenanceDialog } from "@/components/business/maintenance-dialog";
+import { checkDrop } from "@/domain/planning";
 import {ganttPeriod} from "@/domain/gantt-period";
 import { applyDrag, type DragMove } from "@/domain/drag-schedule";
 import SchedulePreview from "./schedule-preview";
@@ -45,6 +47,11 @@ export default function PlanningBoard({ operatorDrag = false, initialData, initi
   const [data, setData] = useState<PlanData>(()=>initialData?activePlan(initialData):createDemo());
   const [role, setRole] = useState<"admin" | "operator">(initialRole);
   const [autoPlateOpen,setAutoPlateOpen]=useState(false);
+  const [maintenanceId,openMaintenance]=useState<string|null>(null);
+  function showMaintenance(id:string){
+    if(stagedBaseline||draft){setError("先に日程の変更を保存するか取り消してください。");return;}
+    if(!saveUncertain&&!busy)openMaintenance(id);
+  }
   const [dashboardDetail,setDashboardDetail]=useState<SummaryKind|null>(null);
   const [groupMode,setGroupMode]=useState<"machine"|"mold">("mold");
   const [defaultDay, setDefaultDay] = useState(initialDate);
@@ -88,9 +95,9 @@ export default function PlanningBoard({ operatorDrag = false, initialData, initi
   function fail(cause: unknown) { if(cause instanceof SaveOutcomeUnknownError)setSaveUncertain(true); setError(cause instanceof Error ? cause.message : "処理に失敗しました。入力を確認してください。"); }
   const warnings=useMemo(()=>moldWarnings(data),[data]);
   const warningReasons=new Map(warnings.map(w=>[w.task.id,w.reasons]));
-  useOverdueAdjustment({data,database,admin:role==="admin",blocked:overlapPairs.length>0||autoPlateOpen||Boolean(rowTaskIds)||Boolean(dashboardDetail)||busy||saveUncertain||Boolean(draft)||Boolean(pendingMove)||Boolean(stagedBaseline)||Boolean(selectedId)||Boolean(dialog)||Boolean(batchOpen)||moldOpen||repairOpen,onBusy:setBusy,onData:saved=>{setData(saved);setDirty(Boolean(saved.needsRecalculation));},onNotice:setNotice,onError:fail,onDate:setDefaultDay});
+  useOverdueAdjustment({data,database,admin:role==="admin",blocked:maintenanceId!==null||overlapPairs.length>0||autoPlateOpen||Boolean(rowTaskIds)||Boolean(dashboardDetail)||busy||saveUncertain||Boolean(draft)||Boolean(pendingMove)||Boolean(stagedBaseline)||Boolean(selectedId)||Boolean(dialog)||Boolean(batchOpen)||moldOpen||repairOpen,onBusy:setBusy,onData:saved=>{setData(saved);setDirty(Boolean(saved.needsRecalculation));},onNotice:setNotice,onError:fail,onDate:setDefaultDay});
   function preview(candidate: PlanData, title: string, manualId?: string) {
-    try { const original = candidate.tasks.find((task) => task.id === manualId); const input = original ? { ...candidate, tasks: candidate.tasks.map((task) => task.id === manualId ? { ...placeAtRequestedStart(task, candidate.calendar,30), fixed: true, manualOverride: true } : task) } : candidate; const scheduled = schedule(input,30).map((task) => original && task.id === manualId ? { ...task, fixed: original.fixed, manualOverride: original.fixed } : task); setDraft({ data: { ...candidate, tasks: scheduled }, revision: candidate.revision, title }); setAcknowledged(false); setError(""); }
+    try { const original = candidate.tasks.find((task) => task.id === manualId); const input = original ? { ...candidate, tasks: candidate.tasks.map((task) => task.id === manualId ? { ...placeAtRequestedStart(task, candidate.calendar,30), fixed: true, manualOverride: true } : task) } : candidate; if(original)checkDrop(input,input.tasks.find(t=>t.id===manualId)!); const scheduled = schedule(input,30).map((task) => original && task.id === manualId ? { ...task, fixed: original.fixed, manualOverride: original.fixed } : task); setDraft({ data: { ...candidate, tasks: scheduled }, revision: candidate.revision, title }); setAcknowledged(false); setError(""); }
     catch (cause) { fail(cause); }
   }
   function stage(move: DragMove, notice: string) {
@@ -207,6 +214,16 @@ export default function PlanningBoard({ operatorDrag = false, initialData, initi
   if(!filter && unlinkedRepairs.length) moldGroups.push({product:{id:"",name:"修理部品（対象金型の登録なし）",customer:"",dueDate:"",notes:""},tasks:unlinkedRepairs});
   const machineGroups=PROCESSES.flatMap(process=>{const equipment=data.equipment.filter(machine=>machine.process===process.code);const rows=equipment.map(machine=>({product:{id:machine.id,name:machine.name,customer:"",dueDate:"",notes:""},tasks:filtered.filter(task=>task.equipmentId===machine.id),href:basePath+"/machines/"+machine.id}));const independent=filtered.filter(task=>task.process===process.code&&!task.equipmentId);if(independent.length)rows.push({product:{id:process.code,name:process.name,customer:"",dueDate:"",notes:""},tasks:independent,href:basePath+"/process/"+process.code});return rows.filter(row=>row.tasks.length||(!filter&&!query&&!["assembly","trial"].includes(process.code)&&(!activeProcessFilter||activeProcessFilter===process.code)&&(!equipmentFilter||equipmentFilter===row.product.id)&&data.equipment.some(machine=>machine.id===row.product.id&&machine.active!==false)));});
   const groups=groupMode==="machine"?machineGroups:moldGroups.map(group=>({...group,href:basePath+"/products/"+group.product.id}));
+  // Show stops even when this machine has no rows for the displayed molds.
+  if(groupMode==="mold"&&!filter&&!query){
+    for(const e of data.equipment){
+      if((equipmentFilter&&equipmentFilter!==e.id)||(activeProcessFilter&&activeProcessFilter!==e.process))continue;
+      if(filtered.some(t=>t.equipmentId===e.id))continue;
+      if(data.maintenance?.some(m=>m.equipmentId===e.id&&Date.parse(m.start)<windowEnd&&(!m.end||Date.parse(m.end)>windowStart))){
+        groups.push({product:{id:e.id,name:e.name,customer:"",dueDate:"",notes:""},tasks:[],href:""});
+      }
+    }
+  }
   if(repairOpen) return <WireRepairForm data={data} startDate={startDate} basePath={basePath} onClose={()=>setRepairOpen(false)} onSave={async candidate=>{
     if(role!=="admin"||busy||stagedBaseline||saveUncertain) throw new Error("登録できません。画面の状態を確認してください。");
     setBusy(true);
@@ -222,15 +239,29 @@ export default function PlanningBoard({ operatorDrag = false, initialData, initi
   return <div className="app-shell planning-dashboard" onClickCapture={event=>{if(stagedBaseline&&(event.target as HTMLElement).closest("a[href]")){event.preventDefault();setError("画面移動の前に、日程の変更をまとめて保存するか取り消してください。");}}}>{busy&&<div className="saving-overlay" role="status">保存しています…</div>}{autoPlateOpen&&<AutoPlateForm data={data} startDate={startDate} onClose={()=>setAutoPlateOpen(false)} onPreview={(candidate,title)=>{setDraft({data:candidate,revision:data.revision,title});setAcknowledged(false);setError("");}} />}{moldOpen&&<MoldProcessForm basePath={basePath} onAdd={id=>{setMoldOpen(false);setBatchOpen(id);}} data={data} startDate={startDate} onPreview={preview} onClose={()=>setMoldOpen(false)} />}{batchOpen&&<BatchForm initialProductId={typeof batchOpen==="string"?batchOpen:undefined} data={data} startDate={startDate} onPreview={preview} onClose={()=>setBatchOpen(false)} />}
     {overlapPair&&!selectedId&&!draft&&!stagedBaseline&&<div className="modal-overlay"><section className="modal" role="dialog" aria-modal="true" aria-label="設備重複の優先確認"><h2>加工時間が重複しています</h2><p>先に加工するプレートを選んでください。もう一方は終了時刻から開始し、実績・登録済み履歴も修正します。影響する未着手予定は再計算します。</p>{error&&<div className="inline-error" role="alert">{error}</div>}{overlapPair.map(id=>{const task=data.tasks.find(item=>item.id===id)!;return <button key={id} className="button full-width" disabled={role!=="admin"||busy||saveUncertain} onClick={()=>void resolveOverlap(id,overlapPair.find(other=>other!==id)!)}>{productFor(task).name} / {data.parts.find(part=>part.id===task.partId)?.name}を優先（{data.equipment.find(machine=>machine.id===task.equipmentId)?.name}）<small>{dateTimeLabel(ganttPeriod(task).start)} ～ {dateTimeLabel(ganttPeriod(task).end)} / {STATUS[task.status]}</small></button>;})}{role!=="admin"&&<p>管理者に優先順の確認を依頼してください。</p>}</section></div>}
     <div className="workspace">
+      {maintenanceId!==null && <MaintenanceDialog data={data} selected={maintenanceId} day={startDate} machine={equipmentFilter}
+        close={()=>openMaintenance(null)} busy={busy} save={async({change,result})=>{
+          setBusy(true);
+          try {
+            const saved=database?activePlan(await mutateBusiness("maintenance",data.revision,change)):{...result.data,revision:data.revision+1};
+            setData(saved);setDirty(Boolean(saved.needsRecalculation));setError("");
+            setNotice(change.action==="delete"?"メンテナンスを削除しました。":"機械メンテナンスを保存しました。"+(result.held.length?result.held.length+"件が復旧待ちです。":result.changes.length+"件の日程を変更しました。"));
+            openMaintenance(null);
+          }catch(cause){if(cause instanceof SaveOutcomeUnknownError){fail(cause);openMaintenance(null);}throw cause;}
+          finally{setBusy(false);}
+        }} />}
       <BoardHeader basePath={basePath} database={database} role={role}
         onRoleChange={nextRole => { setRole(nextRole); setTab(nextRole === "operator" ? "actual" : "plan"); }}
         title={equipmentFilter ? `${data.equipment.find(item => item.id === equipmentFilter)?.name ?? "機械"} 加工予定`
           : activeProcessFilter ? `${PROCESSES.find(item => item.code === activeProcessFilter)?.name ?? "工程"} 工程予定`
           : groupMode === "machine" ? "機械別 生産計画" : "金型別 生産計画"}>
+        {role==="admin"&&<>
         <button onClick={() => database ? setBatchOpen(true) : setDialog("product")}>BOMから予定を追加</button>
         <button disabled={busy || saveUncertain || Boolean(stagedBaseline)} onClick={() => setAutoPlateOpen(true)}>プレート予定を自動登録</button>
         <button onClick={() => setMoldOpen(true)}>型組・トライを登録</button>
         <button disabled={busy || saveUncertain || Boolean(stagedBaseline)} onClick={() => setRepairOpen(true)}>ワイヤー修理加工を登録</button>
+        </>}
+        <button disabled={busy||saveUncertain} onClick={()=>showMaintenance("")}>機械メンテナンスを登録</button>
       </BoardHeader>
       <main className="main-content">
       <BoardSummary warningCount={warnings.length} data={data} lateCount={lateCount} onSelect={setDashboardDetail}/>
@@ -306,7 +337,8 @@ export default function PlanningBoard({ operatorDrag = false, initialData, initi
           </div>
         </TimeAxis>
         {groups.map(({product, tasks, href}) => <div key={product.id} className="schedule-group">
-          {groupMode === "mold" && <div className="mold-cell" title={[product.name, product.customer, product.dueDate].filter(Boolean).join(" / ")}>
+          {groupMode === "mold" && !tasks.length && <div className="mold-cell"><strong>メンテナンス</strong></div>}
+          {groupMode === "mold" && tasks.length>0 && <div className="mold-cell" title={[product.name, product.customer, product.dueDate].filter(Boolean).join(" / ")}>
             {product.id ? <>
               <Link href={href}><strong className={product.name.length > 5 ? "long-name" : undefined}>{product.name}</strong><BoardIcon name="arrow"/></Link>
               <span>納期 {product.dueDate ? shortDate(product.dueDate) : "未設定"}</span>
@@ -315,9 +347,10 @@ export default function PlanningBoard({ operatorDrag = false, initialData, initi
             <small>{new Set(tasks.filter(task => data.parts.find(part => part.id === task.partId)?.scope !== "mold").map(task => task.partId)).size}パーツ / {tasks.length}工程</small>
           </div>}
           <div className="schedule-rows">
-            <MachineRows warnings={warningReasons} fullEquipment={fullEquipment}
+            <MachineRows onStop={showMaintenance} warnings={warningReasons} fullEquipment={fullEquipment}
               onFilter={(process, machine) => {setActiveProcessFilter(process); setEquipmentFilter(machine); setShowFilters(true);}}
-              emptyEquipmentId={groupMode === "machine" ? product.id : undefined}
+              emptyEquipmentId={groupMode === "machine" || !tasks.length ? product.id : undefined}
+              stopOnly={groupMode==="mold"&&!tasks.length}
               canReorder={dragEnabled}
               draggedId={draggedId} onDrag={setDraggedId} onMove={moveTime} onMachineMove={(id,machine,start)=>moveTime(id,start,machine)}
               tasks={tasks} data={data} days={days} dayWidth={dayWidth} timelineWidth={timelineWidth}

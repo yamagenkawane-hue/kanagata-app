@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const pageSize = 50;
 const categories: Record<string,string> = {
   tasks:"工程予定", work_logs:"作業実績", profiles:"利用者", products:"金型", parts:"製作ロット",
-  equipment:"設備", calendar_days:"会社カレンダー", process_definitions:"工程", wire_repair_items:"修理部品",
+  machine_maintenance:"機械メンテナンス", equipment:"設備", calendar_days:"会社カレンダー", process_definitions:"工程", wire_repair_items:"修理部品",
   estimate_settings:"概算時間", bom_items:"BOM", bom_categories:"BOM区分", bom_names:"BOM名称",
   company_breaks:"休憩", company_settings:"勤務設定", password:"パスワード",
 };

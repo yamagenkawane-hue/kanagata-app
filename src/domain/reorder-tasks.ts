@@ -1,4 +1,4 @@
-import { localInput, movePriority, placeAtRequestedStart, processCatalog, schedule, type PlanData, type Task } from "./planning.ts";
+import { checkDrop, localInput, movePriority, placeAtRequestedStart, processCatalog, schedule, type PlanData, type Task } from "./planning.ts";
 import { checkMachineStart } from "./available-starts.ts";
 
 export function canReorderTask(task:Task):boolean {
@@ -12,6 +12,7 @@ export function inspectMove(data:PlanData,sourceId:string,start:string,destinati
  if(!source?.equipmentId)return null;
  const equipmentId=destination??source.equipmentId;
  const placed=placeAtRequestedStart({...source,equipmentId,earliestStart:start},data.calendar,destination?30:1);
+ checkDrop(data,placed);
  const check=checkMachineStart(localInput(placed.plannedStart),placed,data);
  if(!check.conflicts.length)return null;
  const ids=new Set(check.conflicts.map(item=>item.taskId));
@@ -27,6 +28,7 @@ export function resolveTimeMove(data:PlanData,sourceId:string,start:string,mode:
  const source=data.tasks.find(task=>task.id===sourceId);
  if(!source||!canMoveTask(source))throw new Error("移動できるのは固定されていない未着手の予定です。");
  const placed=placeAtRequestedStart({...source,earliestStart:start},data.calendar);
+ checkDrop(data,placed);
  if(mode==="move" || (mode==="shift" && Date.parse(placed.plannedStart)<Date.parse(source.plannedStart))){
   const moved=moveTaskInTime(data,sourceId,start);
   // The lower bound prevents unrelated jobs moving earlier during this calculation only.
@@ -75,6 +77,7 @@ export function moveTaskInTime(data:PlanData,sourceId:string,start:string):PlanD
  const source=data.tasks.find(task=>task.id===sourceId);
  if(!source||!canMoveTask(source))throw new Error("移動できるのは固定されていない未着手の予定です。");
  const placed=placeAtRequestedStart({...source,earliestStart:start},data.calendar);
+ checkDrop(data,placed);
  let tasks=data.tasks.map(task=>task.id===sourceId?placed:task);
  if(source.equipmentId){
   const queue=tasks.filter(task=>task.id!==sourceId&&task.equipmentId===source.equipmentId&&task.status==="pending").sort((a,b)=>a.priority-b.priority||a.id.localeCompare(b.id));

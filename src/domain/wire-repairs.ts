@@ -1,4 +1,4 @@
-import {addDays, at, movePriority, placeAtRequestedStart, type Part, type PlanData, type Product, type Task} from "./planning.ts";
+import {maintenanceBlocks, addDays, at, movePriority, placeAtRequestedStart, type Part, type PlanData, type Product, type Task} from "./planning.ts";
 
 export const repairKinds = ["パンチ", "ダイ", "曲げコマ", "プレート追加工", "シム加工"] as const;
 export type RepairItem = {kind: typeof repairKinds[number]; moldId?: string; moldName: string; quantity: number; dueDate?: string};
@@ -40,6 +40,7 @@ export function addWireRepairs(data: PlanData, jobs: RepairJob[]): PlanData {
     const machineTasks = tasks.filter(t => t.equipmentId === job.equipmentId);
     const occupied = machineTasks.flatMap(t => t.status === "completed" && t.actualStart && t.actualEnd
       ? [{start:t.actualStart, end:t.actualEnd}] : t.segments);
+    occupied.push(...maintenanceBlocks(data,job.equipmentId));
     const earliest = Math.max(Date.parse(job.start), Date.parse(lastEnd.get(job.equipmentId) ?? job.start));
     const placed = placeAtRequestedStart({...task, earliestStart:new Date(earliest).toISOString()}, data.calendar, 30, occupied);
     lastEnd.set(job.equipmentId, placed.plannedEnd);

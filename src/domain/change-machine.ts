@@ -1,4 +1,4 @@
-import {renumber,movePriority,schedule,placeAtRequestedStart,overlaps,type PlanData} from "./planning.ts";
+import {checkDrop,renumber,movePriority,schedule,placeAtRequestedStart,overlaps,type PlanData} from "./planning.ts";
 import {propagateOrder} from "./reorder-tasks.ts";
 
 export function changeMachine(data:PlanData,id:string,equipmentId:string,start:string):PlanData{
@@ -14,6 +14,7 @@ export function changeMachine(data:PlanData,id:string,equipmentId:string,start:s
  tasks=movePriority(tasks,id,rank);
  tasks=propagateOrder(data,tasks,id);
  const placed=placeAtRequestedStart(tasks.find(task=>task.id===id)!,data.calendar,30);
+ checkDrop(data,placed);
  const free=!data.tasks.some(task=>task.id!==id&&task.equipmentId===equipmentId&&placed.segments.some(segment=>(task.status==="completed"&&task.actualStart&&task.actualEnd?[{start:task.actualStart,end:task.actualEnd}]:task.segments).some(other=>overlaps(segment,other))));
  // A machine queue may contain a long earlier job interrupted by holidays or
  // a fixed booking. Reserve a genuinely free drop interval before recomputing

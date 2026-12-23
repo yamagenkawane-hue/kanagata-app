@@ -1,0 +1,15 @@
+.dialog.dialog {width:min(800px,94vw); max-height:90vh; overflow:auto; color:#142b4d}
+.dialog label {display:grid;gap:6px;font-weight:650; font-size:15px}
+.dialog :is(select,textarea,input:not([type=checkbox])) {font:inherit; width:100%; min-width:0; border:1px solid #b6c9e3; border-radius:8px; padding:10px; background:white; color:#142b4d}
+.dialog input:disabled {opacity:.45}
+.grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px;margin:18px 0}
+.dialog .check {display:flex;align-items:center;gap:10px;align-self:end;min-height:44px}
+.check input {width:18px;height:18px}
+.tabs,.info {background:#edf4ff;padding:14px 16px;border-radius:10px;margin:14px 0}
+.list {max-height:42vh;overflow:auto;margin:14px 0}
+.list table {width:100%;border-collapse:collapse;text-align:left}
+.list :is(td,th) {padding:10px 12px;border-bottom:1px solid #dbe5f3;font-size:14px}
+.list th {position:sticky;top:0;background:#edf4ff}
+.warning {display:block;color:#b12834}
+.stop {position:absolute;inset-block:7px;z-index:2;overflow:hidden;white-space:nowrap;text-align:center;border:1px solid #475569;border-radius:5px;background:repeating-linear-gradient(-45deg,#475569 0 7px,#59697c 7px 14px);color:white;font-size:14px;font-weight:700;cursor:pointer}
+.stop:hover,.stop:focus-visible {outline:2px solid #1e40af}

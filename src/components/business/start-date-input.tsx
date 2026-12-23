@@ -22,10 +22,12 @@ type Props=Omit<ComponentProps<"input">,"type"|"onClick"> & {
 
 function interval(day:string, segment:Segment) {
   const stamp=(value:string)=>localInput(value).startsWith(day) ? timeLabel(value) : dateTimeLabel(value);
+  if(segment.end.startsWith("9999-"))return stamp(segment.start)+"～復旧日時未定";
   return stamp(segment.start)+"～"+stamp(segment.end);
 }
 
 function bookingName(data:PlanData,id:string) {
+  if(!id)return "機械メンテナンス";
   const part=data.parts.find(p=>p.id===id);
   if(!part)return "登録済みの予定";
   if(part.scope==="repair" && part.repairItems?.length){

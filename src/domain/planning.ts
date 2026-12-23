@@ -39,12 +39,35 @@ export type WorkLog = {
   calculatedMinutes: number; overrideMinutes?: number; reason: string; breaks: [number, number][];
   editedBy: string;
 };
+export const maintenanceKinds = ["定期点検","故障","修理","清掃","その他"] as const;
+export type Maintenance = {
+  id:string; equipmentId:string; kind:typeof maintenanceKinds[number]; start:string;
+  end:string|null; workerId:string; notes:string;
+};
 export type PlanData = {
+  maintenance?: Maintenance[];
   estimates?:import("./estimates.ts").EstimateSettings;
   processes?:ProcessDefinition[];
   bomNames?: BomName[]; categories?: BomCategory[]; today?: string; bom?: BomItem[]; needsRecalculation?: boolean; products: Product[]; parts: Part[]; equipment: Equipment[]; workers: Worker[];
   tasks: Task[]; logs: WorkLog[]; calendar: Record<string, boolean>; revision: number;
 };
+// Open stops have no artificial recovery date in storage or the UI.
+const openEnd = "9999-12-30T00:00:00Z";
+export function maintenanceBlocks(data:Pick<PlanData,"maintenance">, equipmentId:string) {
+  return (data.maintenance ?? []).filter(m=>m.equipmentId===equipmentId)
+    .map(m=>({start:m.start,end:m.end ?? openEnd,taskId:m.id,partId:""}));
+}
+export function hitsStop(task:Task,stop:Maintenance) {
+  return task.equipmentId===stop.equipmentId && (task.segments.length?task.segments:[{start:task.plannedStart,end:task.plannedEnd}])
+    .some(segment=>overlaps(segment,{start:stop.start,end:stop.end??openEnd}));
+}
+export function heldByStop(data:Pick<PlanData,"maintenance">,task:Task) {
+  return task.status==="pending" && data.maintenance?.some(m=>!m.end && hitsStop(task,m));
+}
+export function checkDrop(data:PlanData, task:Task) {
+  const stop=data.maintenance?.find(m=>hitsStop(task,m));
+  if(stop)throw new Error("機械メンテナンス（"+stop.kind+"）と重なります。"+(stop.end?dateTimeLabel(stop.end)+" 以降に移動してください。":"復旧日時は未定です。"));
+}
 export const BREAKS: [number, number][] = [[720, 770], [900, 910]];
 export const SHIFT_START = 530;
 export const SHIFT_END = 1060;
@@ -127,6 +150,7 @@ function allocate(task: Task, startMs: number, calendar: PlanData["calendar"], b
         const end = continuous ? start + remaining * MINUTE : Math.min(limit, start + remaining * MINUTE);
         const segment = { start: new Date(start).toISOString(), end: new Date(end).toISOString() };
         const conflict = busy.filter((item) => overlaps(item, segment)).sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())[0];
+        if (conflict?.end === openEnd) throw new Error("機械メンテナンスの復旧日時が未定です。別の機械を選択してください。");
         if (conflict) { blockedUntil = new Date(conflict.end).getTime(); break; }
         segments.push(segment); remaining -= (end - start) / MINUTE;
         if (remaining === 0) return segments;
@@ -158,7 +182,7 @@ export function arrivalFloor(data:PlanData, productId:string) {
     .map(item => item.arrivalDate!).sort();
   return dates.length ? at(dates[dates.length - 1], 540) : undefined;
 }
-export function schedule(data: PlanData, startStepMinutes:1|30=1): Task[] {
+export function schedule(data: PlanData, startStepMinutes:1|30=1, delayOnly=false): Task[] {
   const processes=processCatalog(data);
   const tasks = data.tasks.map((task) => ({ ...task, segments: task.segments.map((item) => ({ ...item })) }));
   const byId = new Map(tasks.map((task) => [task.id, task])); const dependencies = new Map(tasks.map((task) => [task.id, new Set<string>()]));
@@ -187,6 +211,8 @@ export function schedule(data: PlanData, startStepMinutes:1|30=1): Task[] {
   }
   const resourceKey = (task: Task) => task.equipmentId || task.id;
   const busy = new Map(tasks.map((task) => [resourceKey(task), [] as Segment[]]));
+  for(const [key, intervals] of busy) intervals.push(...maintenanceBlocks(data,key));
+  const delayed = new Set<string>();
   for (const task of tasks) {
     if(!processes.some(process=>process.code===task.process))throw new Error("未登録の工程です。");
     const moldProcess = data.parts.some(part => part.id === task.partId && part.scope === "mold") && (task.process === "assembly" || task.process === "trial");
@@ -195,7 +221,7 @@ export function schedule(data: PlanData, startStepMinutes:1|30=1): Task[] {
     if (!data.workers.some((worker) => worker.id === task.workerId)) throw new Error("担当者を選択してください。");
     if (task.status === "pending" && !validDuration(task.process,task.duration)) throw new Error("所要時間・日数を正しく入力してください（時間は30分単位）。");
     if (task.overnight && !["machining","grinding","wire"].includes(task.process)) throw new Error("この工程は夜間稼働を指定できません。");
-    if (task.fixed || task.status !== "pending") {
+    if (task.fixed || task.status !== "pending" || heldByStop(data,task)) {
       if (!task.plannedStart || !task.plannedEnd) throw new Error("固定予定の開始・終了を指定してください。");
       busy.get(resourceKey(task))!.push(...(task.status === "completed" && task.actualStart && task.actualEnd ? [{ start: task.actualStart, end: task.actualEnd }] : task.segments.length ? task.segments : [{ start: task.plannedStart, end: task.plannedEnd }]));
     }
@@ -213,11 +239,21 @@ export function schedule(data: PlanData, startStepMinutes:1|30=1): Task[] {
         const arrival = owner && arrivalFloor(data, owner.productId);
         if (arrival) ends.push(Date.parse(arrival));
       }
-      const earliest = Math.max(new Date(task.earliestStart).getTime(), ...ends, ...nextAssemblyDays);
+      const oldStart = Date.parse(task.plannedStart);
+      const impacted = previous.some(p=>delayed.has(p.id) && (Date.parse(p.plannedEnd)>oldStart ||
+        (task.process==="trial" && p.process==="assembly" && dateKey(p.plannedEnd)>=dateKey(oldStart))));
+      const blocked = data.maintenance?.some(m=>hitsStop(task,m));
+      if (heldByStop(data,task) || (delayOnly && !impacted && !blocked)) {
+        if (delayOnly && task.status==="pending" && !task.fixed && !heldByStop(data,task)) busy.get(resourceKey(task))!.push(...task.segments);
+        processed.add(task.id);
+        continue;
+      }
+      const earliest = Math.max(new Date(task.earliestStart).getTime(), ...ends, ...nextAssemblyDays, delayOnly ? oldStart : -Infinity);
       if (!Number.isFinite(earliest)) throw new Error("開始日時を入力してください。");
       if (task.fixed && task.status === "pending" && earliest > new Date(task.plannedStart).getTime()) throw new Error("固定予定より前に先行工程を終えられません。固定を解除するか順位を変更してください。");
       if (!task.fixed && task.status === "pending") {
         task.segments = allocate(task, earliest, data.calendar, busy.get(resourceKey(task))!, startStepMinutes);
+        if(delayOnly) delayed.add(task.id);
         task.plannedStart = task.segments[0].start; task.plannedEnd = task.segments.at(-1)!.end;
         busy.get(resourceKey(task))!.push(...task.segments);
       }
