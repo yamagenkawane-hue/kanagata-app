@@ -1,4 +1,5 @@
 "use client";
+import { openDatePicker } from "./bom-arrival-date";
 import PlateSizeFields from "./plate-size-fields";
 import { useState } from "react";
 import { BOM_PROCESSES, type BomItem, type Product, type BomCategory, type BomName, type ProcessDefinition } from "@/domain/planning";
@@ -42,7 +43,7 @@ export default function BomFields({ row, products, items, categories = DEFAULT_B
           <label className="checkbox"><input type="checkbox" checked={arrivalStatus==="undecided"} onChange={e=>setArrivalStatus(e.target.checked?"undecided":"scheduled")}/>入荷日未定</label>
           <label className="checkbox"><input type="checkbox" checked={arrivalStatus==="received"} onChange={e=>setArrivalStatus(e.target.checked?"received":"scheduled")}/>入荷済み</label>
         </div>
-        <label>入荷予定日<input type="date" name="arrivalDate" required={arrivalStatus==="scheduled"} disabled={arrivalStatus!=="scheduled"}
+        <label>入荷予定日<input type="date" name="arrivalDate" onClick={event=>openDatePicker(event.currentTarget)} required={arrivalStatus==="scheduled"} disabled={arrivalStatus!=="scheduled"}
           value={arrivalStatus==="scheduled"?arrivalDate:""} onChange={e=>setArrivalDate(e.target.value)}/></label>
       </fieldset>
       <p className="help-text" role="status">{arrivalStatus==="undecided"?"BOMは保存できます。型組を登録する前に、入荷予定日を入力するか入荷済みに変更してください。":arrivalStatus==="received"?"入荷済みのため、型組の開始に入荷待ちはありません。":"入荷予定日以降に型組を開始できます。"}</p>

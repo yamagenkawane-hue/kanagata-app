@@ -149,6 +149,11 @@ button.summary-card{width:100%;text-align:left;color:inherit}button.summary-card
 .arrival-fields { display:grid; gap:10px; min-width:0; }
 .arrival-options { display:flex; gap:20px; flex-wrap:wrap; }
 .arrival-fields input:disabled { background:#edf1f6; color:#64748b; cursor:not-allowed; }
+.arrival-link { border:0; background:transparent; color:#164fbd; font:inherit; font-weight:650; cursor:pointer; text-decoration:underline; text-underline-offset:3px; padding:5px 6px; }
+.arrival-link:hover, .arrival-link:focus-visible { outline:2px solid currentColor; border-radius:6px; }
+.arrival-link:disabled { cursor:wait; }
+dialog.arrival-dialog { width:440px; text-align:left; white-space:normal; }
+.arrival-dialog input[type="date"], .arrival-fields input[type="date"]:enabled { cursor:pointer; }
 .arrival-undecided { display:inline-block; padding:2px 9px; border-radius:6px; background:#ffedd5; color:#a33c00; font-weight:700; }
 .mold-warning, .mold-check { padding:16px; border-radius:10px; background:#eff6ff; line-height:1.65; }
 .mold-warning, .mold-check.blocked { background:#fff6e9; color:#853900; margin-bottom:12px; }
