@@ -144,7 +144,13 @@ button.summary-card{width:100%;text-align:left;color:inherit}button.summary-card
 .board-options strong { color: var(--muted); font-size: 13px; }
 .board-options :is(button:enabled, a):hover { background: #ecf4ff; color: #0445ce; }
 
-.planning-dashboard .summary-grid { gap: var(--side); margin-bottom: var(--side); }
+.planning-dashboard .summary-grid { grid-template-columns:repeat(5,minmax(0,1fr)); gap: var(--side); margin-bottom: var(--side); }
+.planning-dashboard .summary-card[data-status="warning"], .summary-dialog[data-status="warning"] { --accent:#b64900; --tint:#ffebce; }
+.mold-warning, .mold-check { padding:16px; border-radius:10px; background:#eff6ff; line-height:1.65; }
+.mold-warning, .mold-check.blocked { background:#fff6e9; color:#853900; margin-bottom:12px; }
+.mold-check ul, .mold-warning ul { margin:6px 0 10px; padding-left:20px; }
+.mold-check .button, .mold-warning .button { display:inline-flex; margin:4px 6px 0 0; text-decoration:none; }
+@media(max-width:1350px){.planning-dashboard .summary-grid .summary-card { padding-inline:10px; gap:8px; }}
 .planning-dashboard .summary-card[data-status="planned"] { --tint: #cde4ff; --accent: #075de8; }
 .planning-dashboard .summary-card[data-status="pending"] { --tint: #ffedc8; --accent: #d67d00; }
 .planning-dashboard .summary-card[data-status="completed"] { --tint: #c4f3e5; --accent: #009962; }

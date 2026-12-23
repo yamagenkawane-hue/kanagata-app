@@ -6,19 +6,21 @@ import { rangeLabel } from "./time-axis";
 import { processCatalog, type PlanData } from "@/domain/planning";
 import { jobDueDate, pastDue, repairMoldNames } from "@/domain/wire-repairs";
 import { CatalogPicture } from "../business/catalog-picture";
+import type { MoldWarning } from "@/domain/mold-readiness";
 import { BoardIcon, summaryTitles, type SummaryKind } from "./board-header";
 import { barColors } from "./process-colors";
 import "./dashboard-details.css";
 
 type Props = {
   kind: SummaryKind;
+  warnings: MoldWarning[];
   data: PlanData;
   basePath: string;
   onClose: () => void;
   onSelect: (id: string) => void;
 };
 
-export default function DashboardDetails({ kind, data, basePath, onClose, onSelect }: Props) {
+export default function DashboardDetails({ warnings, kind, data, basePath, onClose, onSelect }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current!;
@@ -51,7 +53,7 @@ export default function DashboardDetails({ kind, data, basePath, onClose, onSele
 
   const molds = data.products.filter(product => taskCounts.has(product.id));
   const partCount = overdue ? new Set(rows.map(row => row.part.id)).size : 0;
-  const count = isMolds ? molds.length + "件" : (overdue ? partCount + "パーツ ／ " : "") + rows.length + "工程";
+  const count = kind==="warning" ? warnings.length+"件" : isMolds ? molds.length + "件" : (overdue ? partCount + "パーツ ／ " : "") + rows.length + "工程";
   const showActual = kind === "completed" || rows.some(({ task }) => task.status === "completed" && task.actualStart && task.actualEnd);
   const moldUrl = (id: string) => basePath + "/mold-details/" + id;
 
@@ -68,7 +70,13 @@ export default function DashboardDetails({ kind, data, basePath, onClose, onSele
       </header>
 
       <div className="summary-scroll">
-        {!(isMolds ? molds.length : rows.length) ? (
+        {kind==="warning" ? (warnings.length ? warnings.map(({task,name,productId,reasons})=>
+          <article className="mold-warning" key={task.id}>
+            <Link href={moldUrl(productId)}>{name}</Link>　<strong>{task.process==="assembly"?"型組":"トライ"}</strong>
+            <ul>{reasons.map((message,index)=><li key={index}>{message}</li>)}</ul>
+            <button className="button" onClick={()=>onSelect(task.id)}>予定を確認</button>
+            <Link className="button" href={basePath+"/bom?product="+productId}>BOM設定を開く</Link>
+          </article>) : <p className="summary-empty">型組・トライの警告はありません。</p>) : !(isMolds ? molds.length : rows.length) ? (
           <p className="summary-empty">該当する{isMolds ? "金型" : "工程"}はありません。</p>
         ) : isMolds ? (
           <div className="summary-molds">

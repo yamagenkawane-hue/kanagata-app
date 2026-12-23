@@ -1,4 +1,5 @@
 "use client";
+import { procurementNames, procurementOf } from "@/domain/mold-readiness";
 import { useRef, useState } from "react";
 import EstimateSettingsForm from "./estimate-settings";
 import LoginUserForm from "./login-user-form";
@@ -50,7 +51,7 @@ export default function Management({initialData,role,section,productId,basePath=
   }
   if(edit.entity==="bom"&&!edit.row.id&&f.get("standardPlates")==="on"){void save("master",{productId:f.get("productId"),categoryId:f.get("categoryId"),widthMm:Number(f.get("widthMm")),lengthMm:Number(f.get("lengthMm"))},"standardPlates");return;}
   if(edit.entity==="product")payload={id,name:f.get("name"),customer:f.get("customer"),dueDate:f.get("dueDate"),notes:f.get("notes"),archived:edit.row.archived??false};
-  else if(edit.entity==="bom")payload={id,categoryId:f.get("categoryId"),productId:f.get("productId"),name:f.get("name"),kind:f.get("kind"),quantity:Number(f.get("quantity")),individualWidth:f.get("individualWidth")==="on",individualLength:f.get("individualLength")==="on",widthMm:f.get("widthMm")?Number(f.get("widthMm")):null,lengthMm:f.get("lengthMm")?Number(f.get("lengthMm")):null,notes:f.get("notes"),processes:f.getAll("processes"),archived:edit.row.archived??false};
+  else if(edit.entity==="bom")payload={id,categoryId:f.get("categoryId"),productId:f.get("productId"),name:f.get("name"),kind:f.get("kind"),quantity:Number(f.get("quantity")),individualWidth:f.get("individualWidth")==="on",individualLength:f.get("individualLength")==="on",widthMm:f.get("widthMm")?Number(f.get("widthMm")):null,lengthMm:f.get("lengthMm")?Number(f.get("lengthMm")):null,notes:f.get("notes"),procurement:f.get("procurement"),arrivalDate:f.get("arrivalDate")||null,processes:f.getAll("processes"),archived:edit.row.archived??false};
   else if(edit.entity==="bomName")payload={id,name:f.get("name"),categoryId:f.get("categoryId"),active:edit.row.active??true};
   else if(edit.entity==="category")payload={id,name:f.get("name"),kind:f.get("kind"),active:edit.row.active??true};
   else if(edit.entity==="process")payload={id,name:f.get("name"),active:edit.row.active??true};
@@ -157,16 +158,16 @@ export default function Management({initialData,role,section,productId,basePath=
 
  {section === "bom" && !showLots && <div className="table-scroll">
    <table className="management-table bom-table">
-     <thead><tr>{!product && <th>金型</th>}<th>名称・区分</th><th>必要数量</th><th>予定登録済み</th><th>未登録</th><th>対象工程</th><th>操作</th></tr></thead>
+     <thead><tr>{!product && <th>金型</th>}<th>名称・区分</th><th>必要数量</th><th>予定登録済み</th><th>未登録</th><th>調達区分・対象工程</th><th>操作</th></tr></thead>
      <tbody>{bom.map(x => {
        const remaining = remainingQuantity(data, x.id);
        return <tr key={x.id}>
          {!product && <td>{moldName(x.productId)}</td>}
          <td><div className="bom-item"><span className={"kind-tag " + x.kind}>{categoryName(x.categoryId) ?? (x.kind === "plate" ? "プレート" : "パーツ")}</span>
            <strong>{x.name}{x.archived && "（非表示）"}{x.widthMm && x.lengthMm ? <small>{x.widthMm} × {x.lengthMm} mm</small> : null}</strong></div></td>
-         <td>{x.quantity}</td><td>{x.quantity - remaining}</td>
+         <td>{x.quantity}</td><td>{x.processes.length ? x.quantity - remaining : "対象外"}</td>
          <td>{x.processes.length ? <span className={remaining > 0 ? "state-tag pending" : "state-tag done"}>{remaining}</span> : "対象外"}</td>
-         <td>{x.processes.length ? <div className="process-tags">{x.processes.map(processTag)}</div> : "社内加工なし"}</td>
+         <td>{procurementNames[procurementOf(x)]}{x.processes.length ? <div className="process-tags">{x.processes.map(processTag)}</div> : x.arrivalDate && <small>入荷予定 {x.arrivalDate}</small>}</td>
          <td><div className="table-buttons">{buttons("bom", x)}</div></td>
        </tr>;
      })}</tbody>

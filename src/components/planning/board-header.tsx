@@ -23,6 +23,7 @@ const icons = {
   planned: <><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h.1M16 8h.1M8 16h.1M16 16h.1" strokeWidth="3"/></>,
   pending: <><rect x="8" y="2" width="8" height="5" rx="2"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 12h8M8 16h5"/></>,
   completed: <><circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6-6"/></>,
+  warning: <><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></>,
   overdue: <path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4h.01"/>,
   account: <><circle cx="12" cy="7" r="5"/><path d="M3 22a9 9 0 0 1 18 0"/></>,
   adjust: <path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h4m4 0h10M7 4v4m11 2v4M7 16v4"/>,
@@ -120,12 +121,13 @@ export const summaryTitles = {
   planned: "計画中の金型",
   pending: "未着手の工程",
   completed: "完了した工程",
+  warning: "型組・トライ警告",
   overdue: "納期超過の予定",
 } as const;
 export type SummaryKind = keyof typeof summaryTitles;
 
-export function BoardSummary({ data, lateCount, onSelect }: {
-  data: PlanData; lateCount: number; onSelect: (kind: SummaryKind) => void;
+export function BoardSummary({ data, warningCount, lateCount, onSelect }: {
+  data: PlanData; warningCount:number; lateCount: number; onSelect: (kind: SummaryKind) => void;
 }) {
   const scheduledParts = new Set(data.tasks.map(task => task.partId));
   const molds = new Set(data.parts.filter(part => scheduledParts.has(part.id)).map(part => part.productId));
@@ -134,6 +136,7 @@ export function BoardSummary({ data, lateCount, onSelect }: {
     { value: data.tasks.filter(task => task.status === "pending").length, icon: "pending" },
     { value: data.tasks.filter(task => task.status === "completed").length, icon: "completed" },
     { value: lateCount, icon: "overdue" },
+    { value: warningCount, icon: "warning" },
   ] as const;
   return <div className="summary-grid">{stats.map(stat =>
     <button className="summary-card" data-status={stat.icon} key={stat.icon}

@@ -20,7 +20,8 @@ export type Segment = { start: string; end: string };
 export type Product = { plateWidthMm?:number|null;plateLengthMm?:number|null; archived?: boolean; id: string; name: string; customer: string; dueDate: string; notes: string };
 export type BomCategory = { id: string; name: string; kind: "plate" | "part"; active: boolean };
 export type BomName = { id: string; categoryId: string; name: string; active: boolean };
-export type BomItem = { individualWidth?:boolean;individualLength?:boolean; widthMm?:number|null; lengthMm?:number|null; categoryId?: string; id: string; productId: string; name: string; kind: "plate" | "part"; quantity: number; notes: string; processes: ProcessCode[]; archived: boolean };
+export type Procurement = "internal" | "purchase" | "outsource" | "unknown";
+export type BomItem = { procurement?:Procurement; arrivalDate?:string|null; individualWidth?:boolean;individualLength?:boolean; widthMm?:number|null; lengthMm?:number|null; categoryId?: string; id: string; productId: string; name: string; kind: "plate" | "part"; quantity: number; notes: string; processes: ProcessCode[]; archived: boolean };
 export type Part = { repairItems?: import("./wire-repairs.ts").RepairItem[]; scope?: "part" | "mold" | "repair"; bomId?: string; processes?: ProcessCode[]; archived?: boolean; id: string; productId: string; name: string; quantity: number; drawingNumber: string };
 export type Equipment = { active?: boolean; id: string; name: string; process: ProcessCode };
 export type Worker = { role?: "admin" | "operator"; active?: boolean; id: string; name: string };
@@ -92,12 +93,22 @@ export function workMinutesByDay(log: WorkLog): { date: string; minutes: number 
   }
   return result;
 }
-function workingWindows(day: string, task: Task, calendar: PlanData["calendar"]): Segment[] {
+function workingWindows(day: string, task: Pick<Task,"overnight"|"breakRun">, calendar: PlanData["calendar"]): Segment[] {
   if (task.overnight) return [{ start: at(day, 0), end: at(addDays(day, 1), 0) }];
   if (!(day in calendar)) throw new Error(`${day} の会社カレンダーが未設定です。`);
   if (!calendar[day]) return [];
   const intervals = task.breakRun ? [[SHIFT_START, SHIFT_END]] : [[SHIFT_START, 720], [770, 900], [910, SHIFT_END]];
   return intervals.map(([start, end]) => ({ start: at(day, start), end: at(day, end) }));
+}
+export function nextMoldStart(floor:number, calendar:PlanData["calendar"]):string {
+  for(let offset=0;offset<366;offset++){
+    const day=addDays(dateKey(floor),offset);
+    for(const window of workingWindows(day,{overnight:false,breakRun:false},calendar)){
+      const start=Math.ceil(Math.max(floor,Date.parse(window.start))/(30*MINUTE))*30*MINUTE;
+      if(start<Date.parse(window.end)) return new Date(start).toISOString();
+    }
+  }
+  throw new Error("会社カレンダーに稼働日がありません。");
 }
 function allocate(task: Task, startMs: number, calendar: PlanData["calendar"], busy: Segment[], startStepMinutes=1): Segment[] {
   let candidate = startMs;
@@ -139,6 +150,12 @@ export function movePriority(tasks: Task[], taskId: string, rank: number): Task[
   queue.splice(Math.min(rank - 1, queue.length), 0, task);
   const ranks = new Map(queue.map((item, index) => [item.id, index + 1]));
   return tasks.map((item) => ranks.has(item.id) ? { ...item, priority: ranks.get(item.id)! } : item);
+}
+export function arrivalFloor(data:PlanData, productId:string) {
+  const dates = (data.bom ?? []).filter(item => !item.archived && item.productId === productId &&
+    (item.procurement === "purchase" || item.procurement === "outsource") && item.arrivalDate)
+    .map(item => item.arrivalDate!).sort();
+  return dates.length ? at(dates[dates.length - 1], 540) : undefined;
 }
 export function schedule(data: PlanData, startStepMinutes:1|30=1): Task[] {
   const processes=processCatalog(data);
@@ -190,6 +207,11 @@ export function schedule(data: PlanData, startStepMinutes:1|30=1): Task[] {
       const previous = [...dependencies.get(task.id)!].map((id) => byId.get(id)!);
       const ends = previous.map((item) => new Date(item.status === "completed" && item.actualEnd ? item.actualEnd : item.plannedEnd).getTime());
       const nextAssemblyDays = task.process === "trial" ? previous.filter(item=>item.process==="assembly").map(item=>new Date(at(addDays(dateKey(item.plannedEnd),1),530)).getTime()) : [];
+      if (task.process === "assembly" && !task.fixed && task.status === "pending") {
+        const owner = data.parts.find(part => part.id === task.partId && part.scope === "mold");
+        const arrival = owner && arrivalFloor(data, owner.productId);
+        if (arrival) ends.push(Date.parse(arrival));
+      }
       const earliest = Math.max(new Date(task.earliestStart).getTime(), ...ends, ...nextAssemblyDays);
       if (!Number.isFinite(earliest)) throw new Error("開始日時を入力してください。");
       if (task.fixed && task.status === "pending" && earliest > new Date(task.plannedStart).getTime()) throw new Error("固定予定より前に先行工程を終えられません。固定を解除するか順位を変更してください。");

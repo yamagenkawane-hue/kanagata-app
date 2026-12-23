@@ -71,6 +71,12 @@ export async function POST(request:Request){
    }
    if(entity==="bom"){
     const bom=masterSchemas.bom.parse(payload);const data=await readPlanning(context.client);
+    if(!bom.archived){
+     if(bom.procurement==="unknown" || (!bom.procurement&&!bom.processes.length))throw new BusinessError("調達区分を選択してください。");
+     if(bom.procurement==="purchase"||bom.procurement==="outsource"){
+      if(!bom.arrivalDate||bom.processes.length)throw new BusinessError("購入品・外注品には入荷予定日を設定し、社内工程を外してください。");
+     }else if(!bom.processes.length||bom.arrivalDate)throw new BusinessError("社内加工の必要工程を1つ以上選択してください。");
+    }
     if(bom.categoryId){const category=data.categories?.find(item=>item.id===bom.categoryId);if(!category)throw new BusinessError("BOM区分の追加SQLを適用し、有効な区分を選択してください");bom.kind=category.kind;payload=bom;}
     const catalog=processCatalog(data);const previous=data.bom?.find(item=>item.id===bom.id);
     if(new Set(bom.processes).size!==bom.processes.length||bom.processes.some(code=>!catalog.some(process=>process.code===code&&(process.active!==false||previous?.processes.includes(code)))))throw new BusinessError("有効な登録済み工程を選択してください。");

@@ -1,4 +1,5 @@
 import { BoardIcon } from "../planning/board-header";
+import { procurementNames, procurementOf } from "@/domain/mold-readiness";
 import { barColors } from "../planning/process-colors";
 import { CatalogPicture } from "./catalog-picture";
 import MoldDueDate from "./mold-due-date";
@@ -72,7 +73,7 @@ export default function MoldSummary({ data, product, canEditDueDate, demo }: {
               <dt>備考</dt><dd>{item.notes || "—"}</dd>
             </dl></details> : row.name}</th>
           <td>{row.quantity}個{remaining > 0 && row.processes.length > 0 && <small>未登録 {remaining}個</small>}</td>
-          {!row.processes.length ? <td colSpan={Math.max(processes.length, 1)}>社内加工なし</td> :
+          {!row.processes.length ? <td colSpan={Math.max(processes.length, 1)}>{row.bom ? procurementNames[procurementOf(row.bom)] : "社内加工なし"}{row.bom?.arrivalDate && "　入荷予定 "+row.bom.arrivalDate}</td> :
             processes.map(process => {
               const matches = tasks.filter(task => task.process === process.code);
               const coverage = remaining <= 0 && row.lots.every(lot => matches.some(task => task.partId === lot.id));

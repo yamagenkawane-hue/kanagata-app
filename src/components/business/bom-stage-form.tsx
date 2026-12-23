@@ -5,8 +5,8 @@ import {addStagePlans,stageCandidates,stageEstimate} from '@/domain/bom-stage-pl
 import {at,bomProcessCatalog,fromLocalInput,localInput,type PlanData} from '@/domain/planning';
 
 
-export default function BomStageForm({data,startDate,onPreview,onClose,onLegacy}:{data:PlanData;startDate:string;onPreview:(data:PlanData,title:string)=>void;onClose:()=>void;onLegacy:()=>void}){
- const [product,setProduct]=useState(data.products.find(p=>!p.archived)?.id??'');
+export default function BomStageForm({initialProductId,data,startDate,onPreview,onClose,onLegacy}:{initialProductId?:string;data:PlanData;startDate:string;onPreview:(data:PlanData,title:string)=>void;onClose:()=>void;onLegacy:()=>void}){
+ const [product,setProduct]=useState(initialProductId??data.products.find(p=>!p.archived)?.id??'');
  const [process,setProcess]=useState('machining');
  const [bulk,setBulk]=useState(true);
  const [selected,setSelected]=useState<string[]>([]);

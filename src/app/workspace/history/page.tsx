@@ -19,7 +19,7 @@ const labels: Record<string,string> = {
   is_archived:"非表示", customer_name:"取引先", due_date:"納期", notes:"備考", date:"日付", label:"名称",
   is_working:"稼働日", kind:"種類", quantity:"数量", width_mm:"幅 (mm)", length_mm:"長さ (mm)",
   plate_width_mm:"共通幅 (mm)", plate_length_mm:"共通長さ (mm)", individual_width:"個別の幅",individual_length:"個別の長さ",
-  processes:"必要工程",required_processes:"必要工程", drawing_number:"図番", scope:"対象", value:"設定値",
+  procurement:"調達区分",arrival_date:"入荷予定日",processes:"必要工程",required_processes:"必要工程", drawing_number:"図番", scope:"対象", value:"設定値",
   process_code:"工程", equipment_id:"機械", worker_id:"作業者", assignee_id:"担当者", press_no:"使用プレスNo",
   duration_minutes:"所要時間 (分)", requested_start:"開始可能日時", planned_start:"予定開始", planned_end:"予定終了",
   actual_start:"実績開始", actual_end:"実績終了", priority_order:"加工順", status:"状態", allow_break_run:"休憩中稼働",
@@ -28,7 +28,7 @@ const labels: Record<string,string> = {
   category_id:"区分",product_id:"金型",mold_id:"金型",mold_name:"金型名",position:"明細番号",
   work_start:"始業",work_end:"終業",start_time:"開始",end_time:"終了",sort_order:"表示順",
 };
-const terms: Record<string,string> = {admin:"管理者",operator:"一般ユーザー",pending:"未着手",running:"作業中",
+const terms: Record<string,string> = {internal:"社内加工",purchase:"購入品",outsource:"外注品",unknown:"調達区分未設定",admin:"管理者",operator:"一般ユーザー",pending:"未着手",running:"作業中",
   completed:"完了",plate:"プレート",part:"パーツ",mold:"金型",repair:"修理",...Object.fromEntries(PROCESSES.map(p=>[p.code,p.name]))};
 type Fields = Record<string,unknown>;
 type Entry = { id:string; created_at:string; entity_type:string; before_data:Fields|null;
@@ -42,7 +42,7 @@ function display(field:string,value:unknown, names:Map<string,string>):string {
   const raw = String(value);
   if (/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(raw) && Number.isFinite(Date.parse(raw))) return localInput(raw).replace("T"," ");
   if (field.endsWith("_id")) return names.get(raw) ?? raw;
-  return ["role","status","process_code","processes","required_processes","kind","scope"].includes(field) && Object.hasOwn(terms,raw) ? terms[raw] : raw;
+  return ["procurement","role","status","process_code","processes","required_processes","kind","scope"].includes(field) && Object.hasOwn(terms,raw) ? terms[raw] : raw;
 }
 
 export default async function History({searchParams}:{searchParams:Promise<{page?:string}>}) {

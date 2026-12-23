@@ -12,6 +12,7 @@ export default function BomFields({ row, products, items, categories = DEFAULT_B
   const [productId, setProductId] = useState(row.productId ?? products.find(item => !item.archived)?.id ?? "");
   const [name, setName] = useState(row.name ?? "");
   const [bulk,setBulk] = useState(false);
+  const [procurement,setProcurement]=useState(row.procurement==="unknown"?"":row.procurement??(row.id&&!row.processes?.length?"":"internal"));
   const plateCategory=categories.find(category=>category.active&&category.kind==="plate");
   const options = availableBomNames(names, items, productId, categoryId, kind, row.id);
   const legacyName = Boolean(row.id) && categoryId === originalCategoryId && row.name === name && name && !options.includes(name);
@@ -28,8 +29,15 @@ export default function BomFields({ row, products, items, categories = DEFAULT_B
     {kind==="plate"&&!bulk&&<PlateSizeFields key={`${productId}-${categoryId}-${name}`} row={row} product={products.find(product=>product.id===productId)} name={name} />}
     {bulk&&<p className="help-text">各1枚、マシニング・自動研磨・ワイヤーの3工程で登録します。登録済みの同名プレートは追加しません。共通サイズは既存の共通寸法対象にも反映します。数量・個別サイズは登録後に編集できます。</p>}
     {!bulk&&<label>必要数量<input name="quantity" type="number" min={1} defaultValue={row.quantity ?? 1} required /></label>}
-    {!bulk&&<fieldset><legend>必要工程</legend>{processes.map(item => {const mandatory=kind==="plate"&&["machining","grinding","wire"].includes(item.code);return <label className="checkbox" key={`${kind}-${item.code}`}><input name="processes" type="checkbox" value={item.code} defaultChecked={mandatory||row.processes?.includes(item.code)} disabled={mandatory||(item.active===false&&!row.processes?.includes(item.code))} />{mandatory&&<input type="hidden" name="processes" value={item.code} />}{item.name}{item.active===false&&"（停止中）"}</label>;})}</fieldset>}
-    {kind !== "plate" && <p className="help-text">購入品・外注品など社内加工を行わない項目は、必要工程をすべて外して登録できます。社内加工なしの項目はガント登録対象外です。</p>}
-    {kind === "plate" && !bulk && <p className="help-text">プレートはマシニング・自動研磨・ワイヤーが必須です。追加工程は必要なものを選択します。型組・トライは金型単位で別途登録します。</p>}
+    {!bulk&&<label>調達区分<select name="procurement" value={procurement} onChange={e=>setProcurement(e.target.value)} required>
+      <option value="" disabled>調達区分を選択</option><option value="internal">社内加工</option><option value="purchase">購入品</option><option value="outsource">外注品</option>
+    </select></label>}
+    {!bulk && (procurement==="purchase" || procurement==="outsource") && <>
+      <label>入荷予定日<input type="date" name="arrivalDate" required defaultValue={row.arrivalDate??""}/></label>
+      <p className="help-text">ガントの加工予定には含めません。入荷予定日以降に型組を開始できます。</p>
+    </>}
+    {!bulk&&procurement==="internal"&&<fieldset><legend>必要工程</legend>{processes.map(item => {const mandatory=kind==="plate"&&["machining","grinding","wire"].includes(item.code);return <label className="checkbox" key={`${kind}-${item.code}`}><input name="processes" type="checkbox" value={item.code} defaultChecked={mandatory||row.processes?.includes(item.code)} disabled={mandatory||(item.active===false&&!row.processes?.includes(item.code))} />{mandatory&&<input type="hidden" name="processes" value={item.code} />}{item.name}{item.active===false&&"（停止中）"}</label>;})}</fieldset>}
+    {!bulk && procurement==="internal" && kind!=="plate" && <p className="help-text">必要工程を1つ以上選択してください。</p>}
+    {kind === "plate" && !bulk && procurement==="internal" && <p className="help-text">プレートはマシニング・自動研磨・ワイヤーが必須です。追加工程は必要なものを選択します。型組・トライは金型単位で別途登録します。</p>}
   </>;
 }
