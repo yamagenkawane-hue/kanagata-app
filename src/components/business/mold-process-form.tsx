@@ -49,7 +49,7 @@ export default function MoldProcessForm({ basePath, onAdd, data, startDate, onPr
       </select></label>
       {productId && <section role="status" className={"mold-check"+(gaps.length?" blocked":"")}>
         {isAssembly ? <>
-          <strong>加工予定 {state.registered}/{state.total}工程　入荷予定日 {state.received}/{state.external}件</strong>
+          <strong>加工予定 {state.registered}/{state.total}工程　入荷予定確定・入荷済み {state.received}/{state.external}件</strong>
           {state.lastEnd && <div>最終加工終了　{dateTimeLabel(state.lastEnd)}</div>}
           {state.arrival && <div>最終入荷予定　{localInput(state.arrival).slice(0,10)}</div>}
         </> : state.assembly && <strong>型組の予定終了　{dateTimeLabel(state.assembly.plannedEnd)}</strong>}
@@ -65,7 +65,7 @@ export default function MoldProcessForm({ basePath, onAdd, data, startDate, onPr
       <label>担当者<select name="worker" required>{data.workers.filter(item=>item.active!==false).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <label>所要日数（日）<input name="days" type="number" min={1} step={1} defaultValue={1} required /></label>
       <label>開始可能日時<StartDateInput key={productId+process+initial} name="earliest" disabled={blocked} min={minimum?localInput(minimum):undefined} defaultValue={initial?localInput(initial):""} required /></label>
-      <p className="help-text">1日＝実働7時間50分。型組は加工終了と入荷予定日の両方を満たす日時から、トライは型組の予定終了日の翌稼働日から開始できます。</p>
+      <p className="help-text">1日＝実働7時間50分。型組は加工終了後かつ入荷予定日以降に、トライは型組の予定終了日の翌稼働日から開始できます。</p>
       <div className="modal-actions"><button className="button" type="button" onClick={onClose}>取消</button><button className="button primary" disabled={blocked}>日程を計算して確認</button></div>
     </form>
   </section></div>;

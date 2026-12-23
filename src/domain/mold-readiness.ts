@@ -5,6 +5,12 @@ export function procurementOf(item: Pick<BomItem,"procurement"|"processes">) {
   return item.procurement ?? (item.processes.length ? "internal" : "unknown");
 }
 
+export function arrivalLabel(item:BomItem) {
+  if(item.arrivalStatus==="undecided") return "入荷日未定";
+  if(item.arrivalStatus==="received") return "入荷済み";
+  return item.arrivalDate ? "入荷予定 "+item.arrivalDate : "";
+}
+
 export function moldReadiness(data: PlanData, productId: string) {
   const bom = (data.bom ?? []).filter(item => item.productId === productId && !item.archived);
   const lots = new Map(data.parts.filter(p => p.productId === productId && !p.archived && p.scope !== "repair").map(p=>[p.id,p]));
@@ -20,7 +26,8 @@ export function moldReadiness(data: PlanData, productId: string) {
     if (kind === "unknown") { supply.push(item.name+"：調達区分未設定"); continue; }
     if (kind !== "internal") {
       external++;
-      if (item.arrivalDate) received++;
+      if (item.arrivalStatus==="undecided") supply.push(item.name+"（"+procurementNames[kind]+"）：入荷日未定");
+      else if (item.arrivalStatus==="received" || item.arrivalDate) received++;
       else supply.push(item.name+"（"+procurementNames[kind]+"）：入荷予定日未登録");
       continue;
     }

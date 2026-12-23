@@ -21,7 +21,8 @@ export type Product = { plateWidthMm?:number|null;plateLengthMm?:number|null; ar
 export type BomCategory = { id: string; name: string; kind: "plate" | "part"; active: boolean };
 export type BomName = { id: string; categoryId: string; name: string; active: boolean };
 export type Procurement = "internal" | "purchase" | "outsource" | "unknown";
-export type BomItem = { procurement?:Procurement; arrivalDate?:string|null; individualWidth?:boolean;individualLength?:boolean; widthMm?:number|null; lengthMm?:number|null; categoryId?: string; id: string; productId: string; name: string; kind: "plate" | "part"; quantity: number; notes: string; processes: ProcessCode[]; archived: boolean };
+export type ArrivalStatus = "scheduled" | "undecided" | "received";
+export type BomItem = { procurement?:Procurement; arrivalStatus?:ArrivalStatus|null; arrivalDate?:string|null; individualWidth?:boolean;individualLength?:boolean; widthMm?:number|null; lengthMm?:number|null; categoryId?: string; id: string; productId: string; name: string; kind: "plate" | "part"; quantity: number; notes: string; processes: ProcessCode[]; archived: boolean };
 export type Part = { repairItems?: import("./wire-repairs.ts").RepairItem[]; scope?: "part" | "mold" | "repair"; bomId?: string; processes?: ProcessCode[]; archived?: boolean; id: string; productId: string; name: string; quantity: number; drawingNumber: string };
 export type Equipment = { active?: boolean; id: string; name: string; process: ProcessCode };
 export type Worker = { role?: "admin" | "operator"; active?: boolean; id: string; name: string };
@@ -153,7 +154,7 @@ export function movePriority(tasks: Task[], taskId: string, rank: number): Task[
 }
 export function arrivalFloor(data:PlanData, productId:string) {
   const dates = (data.bom ?? []).filter(item => !item.archived && item.productId === productId &&
-    (item.procurement === "purchase" || item.procurement === "outsource") && item.arrivalDate)
+    (item.procurement === "purchase" || item.procurement === "outsource") && (!item.arrivalStatus || item.arrivalStatus==="scheduled") && item.arrivalDate)
     .map(item => item.arrivalDate!).sort();
   return dates.length ? at(dates[dates.length - 1], 540) : undefined;
 }

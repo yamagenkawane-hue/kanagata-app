@@ -74,8 +74,11 @@ export async function POST(request:Request){
     if(!bom.archived){
      if(bom.procurement==="unknown" || (!bom.procurement&&!bom.processes.length))throw new BusinessError("調達区分を選択してください。");
      if(bom.procurement==="purchase"||bom.procurement==="outsource"){
-      if(!bom.arrivalDate||bom.processes.length)throw new BusinessError("購入品・外注品には入荷予定日を設定し、社内工程を外してください。");
-     }else if(!bom.processes.length||bom.arrivalDate)throw new BusinessError("社内加工の必要工程を1つ以上選択してください。");
+      if(bom.processes.length)throw new BusinessError("購入品・外注品に社内工程は設定できません。");
+      const scheduled=(bom.arrivalStatus??"scheduled")==="scheduled";
+      if(scheduled&&!bom.arrivalDate)throw new BusinessError("入荷予定日を入力するか、入荷日未定または入荷済みを選択してください。");
+      if(!scheduled&&bom.arrivalDate)throw new BusinessError("入荷日未定・入荷済みの場合は予定日を外してください。");
+     }else if(!bom.processes.length||bom.arrivalDate||bom.arrivalStatus)throw new BusinessError("社内加工の必要工程を1つ以上選択してください。");
     }
     if(bom.categoryId){const category=data.categories?.find(item=>item.id===bom.categoryId);if(!category)throw new BusinessError("BOM区分の追加SQLを適用し、有効な区分を選択してください");bom.kind=category.kind;payload=bom;}
     const catalog=processCatalog(data);const previous=data.bom?.find(item=>item.id===bom.id);

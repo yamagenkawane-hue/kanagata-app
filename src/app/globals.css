@@ -146,6 +146,10 @@ button.summary-card{width:100%;text-align:left;color:inherit}button.summary-card
 
 .planning-dashboard .summary-grid { grid-template-columns:repeat(5,minmax(0,1fr)); gap: var(--side); margin-bottom: var(--side); }
 .planning-dashboard .summary-card[data-status="warning"], .summary-dialog[data-status="warning"] { --accent:#b64900; --tint:#ffebce; }
+.arrival-fields { display:grid; gap:10px; min-width:0; }
+.arrival-options { display:flex; gap:20px; flex-wrap:wrap; }
+.arrival-fields input:disabled { background:#edf1f6; color:#64748b; cursor:not-allowed; }
+.arrival-undecided { display:inline-block; padding:2px 9px; border-radius:6px; background:#ffedd5; color:#a33c00; font-weight:700; }
 .mold-warning, .mold-check { padding:16px; border-radius:10px; background:#eff6ff; line-height:1.65; }
 .mold-warning, .mold-check.blocked { background:#fff6e9; color:#853900; margin-bottom:12px; }
 .mold-check ul, .mold-warning ul { margin:6px 0 10px; padding-left:20px; }

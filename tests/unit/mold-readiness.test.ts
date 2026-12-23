@@ -59,6 +59,9 @@ test("DBの登録判定と調達区分の保存、既存予定の保護",async()
         await db.query("insert into public.products(id,name,customer_name,due_date) values($1,'金型','テスト',$2)",[productId,day]);
         await db.query("insert into public.bom_items(id,product_id,name,kind,quantity,processes,category_id) values($1,$2,'部品','part',1,'{}','00000000-0000-4000-8000-000000000002')",[bomId,productId]);
       }
+      if(file.endsWith("_bom_arrival_status.sql")){
+        await db.query("insert into public.bom_items(product_id,name,kind,quantity,processes,category_id,procurement,arrival_date,is_archived) values($1,'旧購入品','part',1,'{}','00000000-0000-4000-8000-000000000002','purchase',$2,true)",[productId,day]);
+      }
       await db.exec(await readFile(new URL(file,folder),"utf8"));
     }
     await db.query("insert into auth.users values($1)",[admin]);
@@ -66,9 +69,13 @@ test("DBの登録判定と調達区分の保存、既存予定の保護",async()
     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[admin]);
     for(const [date,working] of Object.entries(calendar))await db.query("insert into public.calendar_days(date,is_working) values($1,$2)",[date,working]);
     const read=async()=>(await db.query<{data:PlanData}>("select public.read_planning() data")).rows[0].data;
-    const bom=(await read()).bom![0];
+    const initial=await read();
+    const legacy=initial.bom!.find(b=>b.name==="旧購入品")!;
+    assert.equal(legacy.arrivalStatus,"scheduled");
+    assert.equal(legacy.arrivalDate,day);
+    const bom=initial.bom!.find(b=>b.id===bomId)!;
     assert.equal(bom.procurement,"unknown");
-    const save=async(procurement:string,arrivalDate:string|null,processes:string[]=[])=>db.query("select public.manage_entity('bom',$1,$2)",[{...bom,procurement,arrivalDate,processes},(await read()).revision]);
+    const save=async(procurement:string,arrivalDate:string|null,processes:string[]=[],arrivalStatus?:string)=>db.query("select public.manage_entity('bom',$1,$2)",[{...bom,procurement,arrivalDate,processes,arrivalStatus},(await read()).revision]);
     const register=async(process:string,date:string)=>{
       const partId=randomUUID(), start=at(date,540);
       const part={productId,id:partId,scope:"mold",processes:[process],quantity:1,name:process};
@@ -78,19 +85,35 @@ test("DBの登録判定と調達区分の保存、既存予定の保護",async()
     await assert.rejects(register("trial",day),/先に型組/);
     await assert.rejects(register("assembly",day),/調達区分/);
     await assert.rejects(save("purchase",null),/bom_procurement_check/);
+    await assert.rejects(save("purchase",day,[],"undecided"),/bom_procurement_check/);
+    await assert.rejects(save("internal",null,["wire"],"received"),/bom_procurement_check/);
+    for(const kind of ["purchase","outsource"]){
+      await save(kind,null,[],"undecided");
+      const pending=await read();
+      assert.equal(pending.bom!.find(b=>b.id===bomId)!.arrivalDate,null);
+      assert.equal(pending.bom!.find(b=>b.id===bomId)!.arrivalStatus,"undecided");
+      assert.match(moldReadiness(pending,productId).supply.join(),/部品.*入荷日未定/);
+      await assert.rejects(register("assembly",day),/部品.*入荷日未定/);
+    }
     await save("internal",null,["wire"]);
     await assert.rejects(register("assembly",day),/必要工程/);
     await save("outsource",day);
-    assert.equal((await read()).bom![0].arrivalDate,day);
+    assert.equal((await read()).bom!.find(b=>b.id===bomId)!.arrivalDate,day);
     await assert.rejects(register("assembly","2030-01-03"),/入荷予定日/);
+    await save("outsource",null,[],"received");
+    assert.deepEqual(moldReadiness(await read(),productId).supply,[]);
     await register("assembly",day);
     await assert.rejects(register("trial","2030-01-07"),/翌/);
     await register("trial","2030-01-08");
+    await save("purchase",null,[],"undecided");
+    assert.match(moldWarnings(await read())[0].reasons.join(),/入荷日未定/);
+    await save("purchase",null,[],"received");
+    assert.deepEqual(moldWarnings(await read()),[]);
     await save("purchase","2030-01-08");
     const after=await read();
     assert.equal(after.tasks.length,2);
     assert.equal(moldWarnings(after).length,1);
-    await save("purchase",day);
+    await save("purchase",day,[],"scheduled");
     assert.deepEqual(moldWarnings(await read()),[]);
   } finally {await db.close();}
 });

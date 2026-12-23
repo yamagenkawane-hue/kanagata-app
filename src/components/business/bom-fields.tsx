@@ -13,6 +13,8 @@ export default function BomFields({ row, products, items, categories = DEFAULT_B
   const [name, setName] = useState(row.name ?? "");
   const [bulk,setBulk] = useState(false);
   const [procurement,setProcurement]=useState(row.procurement==="unknown"?"":row.procurement??(row.id&&!row.processes?.length?"":"internal"));
+  const [arrivalStatus,setArrivalStatus]=useState(row.arrivalStatus??"scheduled");
+  const [arrivalDate,setArrivalDate]=useState(row.arrivalDate??"");
   const plateCategory=categories.find(category=>category.active&&category.kind==="plate");
   const options = availableBomNames(names, items, productId, categoryId, kind, row.id);
   const legacyName = Boolean(row.id) && categoryId === originalCategoryId && row.name === name && name && !options.includes(name);
@@ -33,8 +35,17 @@ export default function BomFields({ row, products, items, categories = DEFAULT_B
       <option value="" disabled>調達区分を選択</option><option value="internal">社内加工</option><option value="purchase">購入品</option><option value="outsource">外注品</option>
     </select></label>}
     {!bulk && (procurement==="purchase" || procurement==="outsource") && <>
-      <label>入荷予定日<input type="date" name="arrivalDate" required defaultValue={row.arrivalDate??""}/></label>
-      <p className="help-text">ガントの加工予定には含めません。入荷予定日以降に型組を開始できます。</p>
+      <input type="hidden" name="arrivalStatus" value={arrivalStatus}/>
+      <fieldset className="arrival-fields">
+        <legend>入荷状況</legend>
+        <div className="arrival-options">
+          <label className="checkbox"><input type="checkbox" checked={arrivalStatus==="undecided"} onChange={e=>setArrivalStatus(e.target.checked?"undecided":"scheduled")}/>入荷日未定</label>
+          <label className="checkbox"><input type="checkbox" checked={arrivalStatus==="received"} onChange={e=>setArrivalStatus(e.target.checked?"received":"scheduled")}/>入荷済み</label>
+        </div>
+        <label>入荷予定日<input type="date" name="arrivalDate" required={arrivalStatus==="scheduled"} disabled={arrivalStatus!=="scheduled"}
+          value={arrivalStatus==="scheduled"?arrivalDate:""} onChange={e=>setArrivalDate(e.target.value)}/></label>
+      </fieldset>
+      <p className="help-text" role="status">{arrivalStatus==="undecided"?"BOMは保存できます。型組を登録する前に、入荷予定日を入力するか入荷済みに変更してください。":arrivalStatus==="received"?"入荷済みのため、型組の開始に入荷待ちはありません。":"入荷予定日以降に型組を開始できます。"}</p>
     </>}
     {!bulk&&procurement==="internal"&&<fieldset><legend>必要工程</legend>{processes.map(item => {const mandatory=kind==="plate"&&["machining","grinding","wire"].includes(item.code);return <label className="checkbox" key={`${kind}-${item.code}`}><input name="processes" type="checkbox" value={item.code} defaultChecked={mandatory||row.processes?.includes(item.code)} disabled={mandatory||(item.active===false&&!row.processes?.includes(item.code))} />{mandatory&&<input type="hidden" name="processes" value={item.code} />}{item.name}{item.active===false&&"（停止中）"}</label>;})}</fieldset>}
     {!bulk && procurement==="internal" && kind!=="plate" && <p className="help-text">必要工程を1つ以上選択してください。</p>}
