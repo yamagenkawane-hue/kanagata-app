@@ -1,4 +1,5 @@
 "use client";
+import {useStartMinimum} from "./use-start-minimum";
 import StartDateInput from "@/components/business/start-date-input";
 import { useState } from "react";
 import { enteredDuration } from "@/domain/duration";
@@ -14,7 +15,8 @@ export default function MoldProcessForm({ basePath, onAdd, data, startDate, onPr
   const state=moldReadiness(data,productId);
   const isAssembly=process==="assembly";
   const gaps=isAssembly ? [...state.supply,...state.missing] : state.assembly ? [] : ["先に型組の予定を登録してください。"];
-  const floor=isAssembly ? state.assemblyFloor : state.trialFloor;
+  const current=useStartMinimum();
+  const floor=Math.max(Date.parse(fromLocalInput(current)),isAssembly ? state.assemblyFloor : state.trialFloor);
   let minimum="", initial="";
   if(productId && !exists && !gaps.length) {
     try {

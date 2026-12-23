@@ -1,4 +1,6 @@
 "use client";
+import { useStartMinimum } from "./use-start-minimum";
+import { pastStartMessage } from "@/domain/start-limit";
 
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { checkMachineStart, machineDay } from "@/domain/available-starts";
@@ -55,7 +57,14 @@ function startRanges(values:string[]) {
 }
 
 export default function StartDateInput({data,task,repairPrefix,stageKeys,...props}:Props) {
-  const initial=roundStart(String(props.defaultValue??""));
+  const current=useStartMinimum();
+  const minimum=props.min && roundStart(String(props.min))>current?roundStart(String(props.min)):current;
+  const [initial]=useState(()=>{
+    const requested=roundStart(String(props.defaultValue??""));
+    if(!requested||requested>=minimum)return requested;
+    const planned=task?.plannedStart?roundStart(localInput(task.plannedStart)):"";
+    return planned>minimum?planned:minimum;
+  });
   const [day,setDay]=useState(initial.slice(0,10));
   const [time,setTime]=useState(initial.slice(11));
   const [criteria,setCriteria]=useState<Task|null>(null);
@@ -90,14 +99,15 @@ export default function StartDateInput({data,task,repairPrefix,stageKeys,...prop
     return ()=>{form.removeEventListener("change",refresh);form.removeEventListener("input",refresh);};
   },[data,task,repairPrefix,stageKeys]);
 
-  const {rows,options}=useMemo(()=>data&&criteria ? machineDay(day,criteria,data) : {rows:[],options:[]},[data,criteria,day]);
+  const {rows,options}=useMemo(()=>data&&criteria ? machineDay(day,criteria,data,minimum) : {rows:[],options:[]},[data,criteria,day,minimum]);
   const chosen=day&&time ? day+"T"+time : "";
+  const past=!!chosen&&chosen<current;
   const valid=options.includes(chosen);
-  const {conflicts,next}=useMemo(()=>data&&criteria&&!valid ? checkMachineStart(chosen,criteria,data) :
-    {conflicts:[],next:""},[chosen,criteria,data,valid]);
+  const {conflicts,next}=useMemo(()=>data&&criteria&&!valid ? checkMachineStart(past?minimum:chosen,criteria,data) :
+    {conflicts:[],next:""},[chosen,criteria,data,valid,past,minimum]);
   const ready=criteria && validDuration(criteria.process,criteria.duration);
-  const warning=Boolean(ready&&chosen&&!valid);
-  const message=conflicts.length ? "加工予定が重複しています" :
+  const warning=past||Boolean(ready&&chosen&&!valid);
+  const message=past?pastStartMessage:conflicts.length ? "加工予定が重複しています" :
     time&&!/^(\d\d):(00|30)$/.test(time) ? "開始時刻は毎時00分・30分で入力してください" : "指定した時刻には開始できません";
   useEffect(()=>{timeInput.current?.setCustomValidity(warning ? message : "");},[warning,message]);
   function choose(value:string){
@@ -106,10 +116,10 @@ export default function StartDateInput({data,task,repairPrefix,stageKeys,...prop
   }
   return <span ref={holder} className={styles.root}>{data&&criteria ? <>
     <span className={styles.fields}>
-      <input key="available-day" aria-label="開始可能日" type="date" value={day} required={props.required} disabled={props.disabled}
+      <input key="available-day" aria-label="開始可能日" type="date" min={minimum.slice(0,10)} value={day} required={props.required} disabled={props.disabled}
         onChange={event=>{setDay(event.target.value);setTime("");}}
         onClick={event=>{try{event.currentTarget.showPicker();}catch{}}}/>
-      <input ref={timeInput} aria-label="開始時刻" type="time" step={1800} value={time} required={props.required}
+      <input ref={timeInput} aria-label="開始時刻" type="time" step={1800} min={day===minimum.slice(0,10)?minimum.slice(11):undefined} value={time} required={props.required}
         disabled={props.disabled} aria-invalid={warning} onChange={event=>setTime(event.target.value)}/>
     </span>
     <input type="hidden" name={props.name} value={valid?chosen:""}/>
@@ -119,9 +129,9 @@ export default function StartDateInput({data,task,repairPrefix,stageKeys,...prop
       </span>
       {warning && <span className={styles.warning} role="alert">
         <strong>{message}</strong>
-        <ConflictDetails data={data} day={day} conflicts={conflicts}/>
+        {!past&&<ConflictDetails data={data} day={day} conflicts={conflicts}/>}
         <span className={styles.actions}>
-          {next && <button type="button" onClick={()=>choose(next)}>
+          {next && next>=minimum && <button type="button" onClick={()=>choose(next)}>
             {next.startsWith(day)?next.slice(11):next.slice(5).replace("-","/").replace("T"," ")}から開始
           </button>}
           <button type="button" onClick={()=>{setTime("");timeInput.current?.focus();}}>時刻を変更</button>
@@ -148,6 +158,6 @@ export default function StartDateInput({data,task,repairPrefix,stageKeys,...prop
           "この日は開始できる時間帯がありません。別の日を選んでください。"}</small>
       </>}
     </span>
-  </> : <input key="native-datetime" {...props} defaultValue={initial} min={props.min?roundStart(String(props.min)):undefined}
+  </> : <input key="native-datetime" {...props} defaultValue={initial} min={minimum}
     step={1800} type="datetime-local" onClick={event=>{const input=event.currentTarget;if(input.disabled||input.readOnly||typeof input.showPicker!=="function")return;try{input.showPicker();}catch{}}}/>}</span>;
 }

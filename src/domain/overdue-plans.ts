@@ -10,16 +10,16 @@ export function adjustOverduePlans(data:PlanData,now:number){
  let tasks=data.tasks.map(task=>{
   if(protectedIds.has(task.id))return {...task,fixed:true};
   let start=Math.max(Date.parse(task.plannedStart),Date.parse(task.earliestStart));
-  if(ids.has(task.id))start+= (Math.floor((now-Date.parse(task.plannedEnd))/3_600_000)+1)*3_600_000;
+  if(ids.has(task.id))start+=Math.max(0,Math.ceil((now-start)/3_600_000))*3_600_000;
   if(!Number.isFinite(start))throw new Error("予定日時が不正です。");
   return {...task,earliestStart:new Date(start).toISOString()};
  });
- let computed=schedule({...data,tasks},30);
+ let computed=schedule({...data,tasks},30,false,now);
  for(let attempt=0;computed.some(task=>ids.has(task.id)&&Date.parse(task.plannedEnd)<=now);attempt++){
   if(attempt>=1000)throw new Error("遅れの調整を完了できません。会社カレンダーを確認してください。");
   const remaining=new Set(computed.filter(task=>ids.has(task.id)&&Date.parse(task.plannedEnd)<=now).map(task=>task.id));
   tasks=tasks.map(task=>remaining.has(task.id)?{...task,earliestStart:new Date(Date.parse(task.earliestStart)+3_600_000).toISOString()}:task);
-  computed=schedule({...data,tasks},30);
+  computed=schedule({...data,tasks},30,false,now);
  }
  const scheduled=computed.map(task=>{
   const old=data.tasks.find(item=>item.id===task.id)!;

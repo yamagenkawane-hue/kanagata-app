@@ -1,3 +1,4 @@
+import { checkPlanStarts } from "@/domain/start-limit";
 import { maintenanceSchema, previewMaintenance } from "@/domain/maintenance";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -29,7 +30,7 @@ export async function POST(request:Request){
     const snapshot=await readPlanning(context.client);
     if(snapshot.revision!==input.expected)throw new BusinessError("他の利用者が更新しました。再読み込みしてください。",409);
     let changes;
-    try { changes=previewMaintenance(activePlan(snapshot),payload).changes; }
+    try { changes=previewMaintenance(activePlan(snapshot),payload,Date.now()).changes; }
     catch(cause){throw new BusinessError(cause instanceof Error?cause.message:"停止日時を確認してください。");}
     const args={payload,changes,expected:input.expected,actor_id:context.userId};
     const result=context.hosted
@@ -48,7 +49,7 @@ export async function POST(request:Request){
     const snapshot = await readPlanning(context.client);
     if (snapshot.revision !== input.expected) throw new BusinessError("他の利用者が更新しました。画面を再読み込みしてください。",409);
     let changes;
-    try { changes = replayDrags(activePlan(snapshot), moves.data); }
+    try { changes = replayDrags(activePlan(snapshot), moves.data, Date.now()); }
     catch (cause) { throw new BusinessError(cause instanceof Error ? cause.message : "予定を移動できません。"); }
     if (!changes.length) return NextResponse.json({data:snapshot},{headers});
     const args = {changes, expected:input.expected};
@@ -113,6 +114,11 @@ export async function POST(request:Request){
     if(schema.error?.code==="42703"||schema.error?.code==="PGRST204")throw new BusinessError("型組・トライのDB設定が未完了です。SupabaseのSQL Editorで 202610050005_press_no.sql を実行し、画面を再読み込みしてください。",503);
     if(schema.error)throw new BusinessError("型組・トライのDB設定を確認できませんでした。接続を確認してください。",503);
    }
+   // The client posts a complete snapshot, including historical and completed jobs.
+   const current=await readPlanning(context.client);
+   if(current.revision!==input.expected)throw new BusinessError("予定・実績が更新されました。画面を再読み込みしてください。",409);
+   try { checkPlanStarts(current.tasks,payload.tasks,Date.now()); }
+   catch(cause){throw new BusinessError(cause instanceof Error?cause.message:"開始日時を確認してください。");}
    rpc="commit_plan";args={payload,expected:input.expected,accept_overlap:input.acceptOverlap??false};
   }else if(input.operation==="resolveOverlap"){
    const choice=z.object({winnerId:z.string().uuid(),loserId:z.string().uuid()}).parse(input.payload);

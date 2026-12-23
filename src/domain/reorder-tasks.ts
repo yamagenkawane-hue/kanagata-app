@@ -24,7 +24,7 @@ export function moveConflicts(data:PlanData,sourceId:string,start:string):Task[]
  return inspectMove(data,sourceId,start)?.conflicts??[];
 }
 
-export function resolveTimeMove(data:PlanData,sourceId:string,start:string,mode:"move"|"shift"|"swap",targetId?:string,step:1|30=30):PlanData {
+export function resolveTimeMove(data:PlanData,sourceId:string,start:string,mode:"move"|"shift"|"swap",targetId?:string,step:1|30=30,minimumStart=-Infinity):PlanData {
  const source=data.tasks.find(task=>task.id===sourceId);
  if(!source||!canMoveTask(source))throw new Error("移動できるのは固定されていない未着手の予定です。");
  const placed=placeAtRequestedStart({...source,earliestStart:start},data.calendar);
@@ -38,7 +38,7 @@ export function resolveTimeMove(data:PlanData,sourceId:string,start:string,mode:
    originalStarts.set(task.id,task.earliestStart);
    return {...task,earliestStart:task.plannedStart};
   });
-  const tasks=schedule({...moved,tasks:anchored},step);
+  const tasks=schedule({...moved,tasks:anchored},step,false,minimumStart);
   for(const task of tasks)task.earliestStart=originalStarts.get(task.id)??task.earliestStart;
   return {...moved,tasks};
  }
@@ -51,7 +51,7 @@ export function resolveTimeMove(data:PlanData,sourceId:string,start:string,mode:
   const delta=Date.parse(placed.plannedStart)-Date.parse(source.plannedStart);
   tasks=data.tasks.map(task=>task.id===sourceId?placed:source.equipmentId&&task.equipmentId===source.equipmentId&&task.priority>source.priority&&canMoveTask(task)?{...task,earliestStart:new Date(Date.parse(task.plannedStart)+delta).toISOString()}:task);
  }
- return {...data,tasks:schedule({...data,tasks:propagateOrder(data,tasks,sourceId)},step)};
+ return {...data,tasks:schedule({...data,tasks:propagateOrder(data,tasks,sourceId)},step,false,minimumStart)};
 }
 
 // Keep unrelated machine jobs in their slots while rearranging the matching

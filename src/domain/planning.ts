@@ -182,7 +182,7 @@ export function arrivalFloor(data:PlanData, productId:string) {
     .map(item => item.arrivalDate!).sort();
   return dates.length ? at(dates[dates.length - 1], 540) : undefined;
 }
-export function schedule(data: PlanData, startStepMinutes:1|30=1, delayOnly=false): Task[] {
+export function schedule(data: PlanData, startStepMinutes:1|30=1, delayOnly=false, minimumStart=-Infinity): Task[] {
   const processes=processCatalog(data);
   const tasks = data.tasks.map((task) => ({ ...task, segments: task.segments.map((item) => ({ ...item })) }));
   const byId = new Map(tasks.map((task) => [task.id, task])); const dependencies = new Map(tasks.map((task) => [task.id, new Set<string>()]));
@@ -252,7 +252,16 @@ export function schedule(data: PlanData, startStepMinutes:1|30=1, delayOnly=fals
       if (!Number.isFinite(earliest)) throw new Error("開始日時を入力してください。");
       if (task.fixed && task.status === "pending" && earliest > new Date(task.plannedStart).getTime()) throw new Error("固定予定より前に先行工程を終えられません。固定を解除するか順位を変更してください。");
       if (!task.fixed && task.status === "pending") {
-        task.segments = allocate(task, earliest, data.calendar, busy.get(resourceKey(task))!, startStepMinutes);
+        // A full recalculation may include a job already due to have started.
+        // Keep its original slot if still feasible. Never create another past start.
+        const intervals=busy.get(resourceKey(task))!;
+        if(oldStart<minimumStart && earliest<=oldStart && !blocked &&
+           !task.segments.some(segment=>intervals.some(other=>overlaps(segment,other)))) {
+          intervals.push(...task.segments);
+          processed.add(task.id);
+          continue;
+        }
+        task.segments = allocate(task, Math.max(earliest,minimumStart), data.calendar, intervals, startStepMinutes);
         if(delayOnly) delayed.add(task.id);
         task.plannedStart = task.segments[0].start; task.plannedEnd = task.segments.at(-1)!.end;
         busy.get(resourceKey(task))!.push(...task.segments);

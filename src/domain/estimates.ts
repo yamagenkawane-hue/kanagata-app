@@ -12,7 +12,7 @@ export function estimateMinutes(item:BomItem,process:string,quantity:number,sett
 }
 
 // Register one plate per lot so separate machines can process them in parallel.
-export function autoPlatePlans(data:PlanData,productId:string,start:string,workerId:string,overnight=false):PlanData{
+export function autoPlatePlans(data:PlanData,productId:string,start:string,workerId:string,overnight=false,minimumStart=-Infinity):PlanData{
  if(!Number.isFinite(Date.parse(start)))throw new Error("開始可能日時を入力してください。");
  if(!data.workers.some(worker=>worker.id===workerId&&worker.active!==false))throw new Error("担当者を選択してください。");
  const items=data.bom?.filter(item=>item.productId===productId&&item.kind==="plate"&&!item.archived&&item.processes.length&&remainingQuantity(data,item.id)>0)??[];
@@ -31,7 +31,7 @@ export function autoPlatePlans(data:PlanData,productId:string,start:string,worke
    for(const machine of machines){
     const task:Task={id:taskId,partId,process:process.code,equipmentId:machine.id,workerId,duration:estimateMinutes(item,process.code,1,data.estimates??DEFAULT_ESTIMATES),earliestStart:start,priority:candidate.tasks.filter(t=>t.equipmentId===machine.id&&t.status==="pending").length+1,status:"pending",fixed:false,overnight,breakRun:true,plannedStart:"",plannedEnd:"",segments:[]};
     const attempt={...candidate,parts:candidate.parts.map(part=>part.id===partId?{...part,processes:[...(part.processes??[]),process.code]}:part),tasks:[...candidate.tasks,task]};
-    try{const tasks=schedule(attempt,30);const finish=Date.parse(tasks.find(t=>t.id===taskId)!.plannedEnd);if(finish<end){best={...attempt,tasks};end=finish;}}catch(error){cause=error;}
+    try{const tasks=schedule(attempt,30,false,minimumStart);const finish=Date.parse(tasks.find(t=>t.id===taskId)!.plannedEnd);if(finish<end){best={...attempt,tasks};end=finish;}}catch(error){cause=error;}
    }
    if(!best)throw cause??new Error("予定を配置できません。");candidate=best;
   }

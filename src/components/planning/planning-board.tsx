@@ -1,4 +1,6 @@
 "use client";
+import { useStartMinimum } from "@/components/business/use-start-minimum";
+import { checkPlanStarts, requireStart } from "@/domain/start-limit";
 import {resolveMachineOverlap} from "@/domain/resolve-machine-overlap";
 import { MaintenanceDialog } from "@/components/business/maintenance-dialog";
 import { checkDrop } from "@/domain/planning";
@@ -36,6 +38,7 @@ import type { PlanData, Task, TaskStatus, WorkLog } from "@/domain/planning";
 type Draft = { drag?: boolean; data: PlanData; revision: number; title: string };
 const STATUS: Record<TaskStatus, string> = { pending: "未着手", running: "作業中", completed: "完了" };
 export default function PlanningBoard({ operatorDrag = false, initialData, initialRole="admin", processFilter="", machineFilter="", basePath="/demo", initialDate="2026-09-30" }: { operatorDrag?: boolean; initialData?: PlanData; initialRole?: "admin"|"operator"; processFilter?: string; machineFilter?: string; basePath?: string; initialDate?: string }) {
+  const minimumStart=Date.parse(fromLocalInput(useStartMinimum()));
   const [saveUncertain,setSaveUncertain]=useState(false); const database = Boolean(initialData); const [busy,setBusy]=useState(false); const [repairOpen,setRepairOpen]=useState(false); const [batchOpen,setBatchOpen]=useState<boolean|string>(false); const [moldOpen,setMoldOpen]=useState(false);
   const [staged, setStaged] = useState<{ baseline: PlanData; moves: DragMove[] } | null>(null);
   const stagedBaseline = staged?.baseline;
@@ -97,12 +100,12 @@ export default function PlanningBoard({ operatorDrag = false, initialData, initi
   const warningReasons=new Map(warnings.map(w=>[w.task.id,w.reasons]));
   useOverdueAdjustment({data,database,admin:role==="admin",blocked:maintenanceId!==null||overlapPairs.length>0||autoPlateOpen||Boolean(rowTaskIds)||Boolean(dashboardDetail)||busy||saveUncertain||Boolean(draft)||Boolean(pendingMove)||Boolean(stagedBaseline)||Boolean(selectedId)||Boolean(dialog)||Boolean(batchOpen)||moldOpen||repairOpen,onBusy:setBusy,onData:saved=>{setData(saved);setDirty(Boolean(saved.needsRecalculation));},onNotice:setNotice,onError:fail,onDate:setDefaultDay});
   function preview(candidate: PlanData, title: string, manualId?: string) {
-    try { const original = candidate.tasks.find((task) => task.id === manualId); const input = original ? { ...candidate, tasks: candidate.tasks.map((task) => task.id === manualId ? { ...placeAtRequestedStart(task, candidate.calendar,30), fixed: true, manualOverride: true } : task) } : candidate; if(original)checkDrop(input,input.tasks.find(t=>t.id===manualId)!); const scheduled = schedule(input,30).map((task) => original && task.id === manualId ? { ...task, fixed: original.fixed, manualOverride: original.fixed } : task); setDraft({ data: { ...candidate, tasks: scheduled }, revision: candidate.revision, title }); setAcknowledged(false); setError(""); }
+    try { const original = candidate.tasks.find((task) => task.id === manualId); const input = original ? { ...candidate, tasks: candidate.tasks.map((task) => task.id === manualId ? { ...placeAtRequestedStart(task, candidate.calendar,30), fixed: true, manualOverride: true } : task) } : candidate; if(original)checkDrop(input,input.tasks.find(t=>t.id===manualId)!); const scheduled = schedule(input,30,false,minimumStart).map((task) => original && task.id === manualId ? { ...task, fixed: original.fixed, manualOverride: original.fixed } : task); checkPlanStarts(data.tasks,scheduled,minimumStart); setDraft({ data: { ...candidate, tasks: scheduled }, revision: candidate.revision, title }); setAcknowledged(false); setError(""); }
     catch (cause) { fail(cause); }
   }
   function stage(move: DragMove, notice: string) {
     if (role === "operator" && staged && staged.moves.length >= 100) throw new Error("一度に変更できるのは100操作までです。先に保存してください。");
-    const next = applyDrag(data, move);
+    const next = applyDrag(data, move, minimumStart);
     const baseline = stagedBaseline ?? data;
     if (!scheduleChanges(baseline.tasks, next.tasks).length) {
       setData(baseline);
@@ -126,6 +129,7 @@ export default function PlanningBoard({ operatorDrag = false, initialData, initi
   function moveTime(sourceId:string,start:string,destination?:string){
     if(!dragEnabled)return;
     try{
+      requireStart(start,minimumStart);
       const collision=inspectMove(data,sourceId,start,destination);
       if(collision){setPendingMove(collision);setError("");return;}
       if(destination)applyMachineMove(sourceId,destination,start);
@@ -140,7 +144,9 @@ export default function PlanningBoard({ operatorDrag = false, initialData, initi
     if (draft.revision !== data.revision) { setDraft(null); setError("実績や予定が更新されました。最新データで再計算してください。"); return; }
     if (taskConflicts(draft.data.tasks).length && (role !== "admin" || !acknowledged)) { setError("設備の重複を確認してください。"); return; }
     if(!dirty && JSON.stringify(draft.data.parts)===JSON.stringify((stagedBaseline??data).parts) && draft.data.tasks.length===(stagedBaseline??data).tasks.length && draft.data.tasks.every(task=>{const old=(stagedBaseline??data).tasks.find(item=>item.id===task.id);return old&&taskChanges(old,task).length===0;})){setDraft(null);setStaged(null);setNotice("変更が必要な予定はありません。");return;}
-    setBusy(true); try { const saved = !database ? {...draft.data,revision:data.revision+1}
+    setBusy(true); try {
+      checkPlanStarts((stagedBaseline??data).tasks,draft.data.tasks);
+      const saved = !database ? {...draft.data,revision:data.revision+1}
       : role === "operator" ? activePlan(await mutateBusiness("drag",data.revision,staged?.moves))
       : activePlan(await mutateBusiness("plan",data.revision,{parts:draft.data.parts,tasks:draft.data.tasks},undefined,acknowledged));
       setData(saved);setDraft(null);setStaged(null);setDirty(Boolean(saved.needsRecalculation));setNotice(database?"日程をDBに保存しました":"日程を確定しました。このデモの実行中のみ保持されます。"); } catch(cause){fail(cause);} finally{setBusy(false);}
@@ -228,6 +234,7 @@ export default function PlanningBoard({ operatorDrag = false, initialData, initi
     if(role!=="admin"||busy||stagedBaseline||saveUncertain) throw new Error("登録できません。画面の状態を確認してください。");
     setBusy(true);
     try {
+      checkPlanStarts(data.tasks,candidate.tasks);
       const saved=database?activePlan(await mutateBusiness("plan",candidate.revision,{parts:candidate.parts,tasks:candidate.tasks})):{...candidate,revision:data.revision+1};
       setData(saved);setDirty(Boolean(saved.needsRecalculation));setError("");setRepairOpen(false);
       const first=candidate.tasks[data.tasks.length];
@@ -236,13 +243,14 @@ export default function PlanningBoard({ operatorDrag = false, initialData, initi
     } catch(cause){if(cause instanceof SaveOutcomeUnknownError){fail(cause);setRepairOpen(false);}throw cause;}
     finally{setBusy(false);}
   }} />;
-  return <div className="app-shell planning-dashboard" onClickCapture={event=>{if(stagedBaseline&&(event.target as HTMLElement).closest("a[href]")){event.preventDefault();setError("画面移動の前に、日程の変更をまとめて保存するか取り消してください。");}}}>{busy&&<div className="saving-overlay" role="status">保存しています…</div>}{autoPlateOpen&&<AutoPlateForm data={data} startDate={startDate} onClose={()=>setAutoPlateOpen(false)} onPreview={(candidate,title)=>{setDraft({data:candidate,revision:data.revision,title});setAcknowledged(false);setError("");}} />}{moldOpen&&<MoldProcessForm basePath={basePath} onAdd={id=>{setMoldOpen(false);setBatchOpen(id);}} data={data} startDate={startDate} onPreview={preview} onClose={()=>setMoldOpen(false)} />}{batchOpen&&<BatchForm initialProductId={typeof batchOpen==="string"?batchOpen:undefined} data={data} startDate={startDate} onPreview={preview} onClose={()=>setBatchOpen(false)} />}
+  return <div className="app-shell planning-dashboard" onClickCapture={event=>{if(stagedBaseline&&(event.target as HTMLElement).closest("a[href]")){event.preventDefault();setError("画面移動の前に、日程の変更をまとめて保存するか取り消してください。");}}}>{busy&&<div className="saving-overlay" role="status">保存しています…</div>}{autoPlateOpen&&<AutoPlateForm data={data} startDate={startDate} onClose={()=>setAutoPlateOpen(false)} onPreview={(candidate,title)=>{checkPlanStarts(data.tasks,candidate.tasks);setDraft({data:candidate,revision:data.revision,title});setAcknowledged(false);setError("");}} />}{moldOpen&&<MoldProcessForm basePath={basePath} onAdd={id=>{setMoldOpen(false);setBatchOpen(id);}} data={data} startDate={startDate} onPreview={preview} onClose={()=>setMoldOpen(false)} />}{batchOpen&&<BatchForm initialProductId={typeof batchOpen==="string"?batchOpen:undefined} data={data} startDate={startDate} onPreview={preview} onClose={()=>setBatchOpen(false)} />}
     {overlapPair&&!selectedId&&!draft&&!stagedBaseline&&<div className="modal-overlay"><section className="modal" role="dialog" aria-modal="true" aria-label="設備重複の優先確認"><h2>加工時間が重複しています</h2><p>先に加工するプレートを選んでください。もう一方は終了時刻から開始し、実績・登録済み履歴も修正します。影響する未着手予定は再計算します。</p>{error&&<div className="inline-error" role="alert">{error}</div>}{overlapPair.map(id=>{const task=data.tasks.find(item=>item.id===id)!;return <button key={id} className="button full-width" disabled={role!=="admin"||busy||saveUncertain} onClick={()=>void resolveOverlap(id,overlapPair.find(other=>other!==id)!)}>{productFor(task).name} / {data.parts.find(part=>part.id===task.partId)?.name}を優先（{data.equipment.find(machine=>machine.id===task.equipmentId)?.name}）<small>{dateTimeLabel(ganttPeriod(task).start)} ～ {dateTimeLabel(ganttPeriod(task).end)} / {STATUS[task.status]}</small></button>;})}{role!=="admin"&&<p>管理者に優先順の確認を依頼してください。</p>}</section></div>}
     <div className="workspace">
       {maintenanceId!==null && <MaintenanceDialog data={data} selected={maintenanceId} day={startDate} machine={equipmentFilter}
         close={()=>openMaintenance(null)} busy={busy} save={async({change,result})=>{
           setBusy(true);
           try {
+            checkPlanStarts(data.tasks,result.changes);
             const saved=database?activePlan(await mutateBusiness("maintenance",data.revision,change)):{...result.data,revision:data.revision+1};
             setData(saved);setDirty(Boolean(saved.needsRecalculation));setError("");
             setNotice(change.action==="delete"?"メンテナンスを削除しました。":"機械メンテナンスを保存しました。"+(result.held.length?result.held.length+"件が復旧待ちです。":result.changes.length+"件の日程を変更しました。"));

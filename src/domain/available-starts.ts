@@ -54,14 +54,14 @@ type Schedule = Pick<PlanData,"tasks"|"maintenance"|"calendar">;
 
 // Bookings can overlap each other or cross midnight. Keep each visible, but
 // subtract their union when finding gaps. Display all timestamps in Japan time.
-export function machineDay(day:string,task:Task,data:Schedule) {
+export function machineDay(day:string,task:Task,data:Schedule,minimum="") {
  const rows:Slot[]=[];
  if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return {rows,options:[]};
  const {busy}=machineBookings(data,task);
- const options=startOptions(day,task,data.calendar,busy);
+ const options=startOptions(day,task,data.calendar,busy).filter(time=>time>=minimum);
  const date={start:at(day,0),end:at(day,1440)};
  const until=Date.parse(task.overnight ? date.end : at(day,SHIFT_END));
- let cursor=Date.parse(task.overnight ? date.start : at(day,SHIFT_START));
+ let cursor=Math.max(Date.parse(task.overnight ? date.start : at(day,SHIFT_START)),minimum?Date.parse(fromLocalInput(minimum)):-Infinity);
  function addGap(limit:number) {
    const end=Math.min(limit,until);
    if(cursor>=end || (!task.overnight&&!data.calendar[day]))return;

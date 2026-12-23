@@ -9,9 +9,9 @@ function fixture():PlanData{return {products:[{id:"p",name:"金型A",customer:""
 test("overdue shift cascades to next process and another mold sharing equipment, and is idempotent",()=>{
  const data=fixture();const before=structuredClone(data);const now=Date.parse(at(day,615));
  const result=adjustOverduePlans(data,now);
- assert.equal(localInput(result.data.tasks[0].plannedStart).slice(11),"10:00");
- assert.equal(localInput(result.data.tasks[1].plannedStart).slice(11),"11:00");
- assert.equal(localInput(result.data.tasks[2].plannedStart).slice(11),"11:00");
+ assert.equal(localInput(result.data.tasks[0].plannedStart).slice(11),"11:00");
+ assert.equal(localInput(result.data.tasks[1].plannedStart).slice(11),"13:00");
+ assert.equal(localInput(result.data.tasks[2].plannedStart).slice(11),"13:00");
  assert.equal(result.changed.length,3);assert.equal(taskConflicts(result.data.tasks).length,0);
  assert.deepEqual(data,before);assert.equal(adjustOverduePlans(result.data,now).changed.length,0);
 });

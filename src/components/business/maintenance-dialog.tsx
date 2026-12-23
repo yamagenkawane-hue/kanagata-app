@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { at, dateKey, dateTimeLabel, fromLocalInput, localInput, maintenanceKinds, type Maintenance, type PlanData } from "@/domain/planning";
-import { previewMaintenance, type MaintenanceChange } from "@/domain/maintenance";
+import { useStartMinimum } from "./use-start-minimum";
+import { checkStopStart, previewMaintenance, type MaintenanceChange } from "@/domain/maintenance";
 import styles from "./maintenance.module.css";
 
 type Review={change:MaintenanceChange;result:ReturnType<typeof previewMaintenance>};
@@ -16,8 +17,10 @@ export function MaintenanceDialog({data,day,machine,selected,busy,close,save}:Pr
   const machines=data.equipment.filter(e=>e.active!==false&&!["assembly","trial"].includes(e.process));
   const workers=data.workers.filter(w=>w.active!==false);
   const entries=[...data.maintenance??[]].sort((a,b)=>Number(!!a.end)-Number(!!b.end)||Date.parse(b.start)-Date.parse(a.start));
+  const minimum=useStartMinimum(60_000);
+  const defaultStart=Math.max(Date.parse(at(day,540)),Date.parse(fromLocalInput(minimum)));
   const fresh:Maintenance={id:"",kind:"定期点検",equipmentId:machines.find(m=>m.id===machine)?.id??machines[0]?.id??"",
-    workerId:"",start:at(day,540),end:at(day,600),notes:""};
+    workerId:"",start:new Date(defaultStart).toISOString(),end:new Date(defaultStart+3600000).toISOString(),notes:""};
   const [entry,setEntry]=useState(entries.find(m=>m.id===selected)??fresh);
   const [open,setOpen]=useState(!entry.end);
   const [error,setError]=useState("");
@@ -27,7 +30,7 @@ export function MaintenanceDialog({data,day,machine,selected,busy,close,save}:Pr
     setEntry(m);setOpen(!m.end);setError("");
   }
   function preview(change:MaintenanceChange) {
-    try{setError("");setReview({change,result:previewMaintenance(data,change)});}
+    try{setError("");setReview({change,result:previewMaintenance(data,change,Date.now())});}
     catch(e){setError(e instanceof Error?e.message:"入力を確認してください。");}
   }
   const removing=review?.change.action==="delete";
@@ -56,7 +59,7 @@ export function MaintenanceDialog({data,day,machine,selected,busy,close,save}:Pr
           })}</tbody></table></div>}
         <div className="modal-actions"><button className="button" disabled={busy} onClick={()=>{setReview(null);setError("");}}>戻る</button>
           <button className="button primary" disabled={busy} onClick={async()=>{
-            try{await save(review);}catch(e){setError(e instanceof Error?e.message:"保存に失敗しました。");}
+            try{checkStopStart(data,review.change,Date.now());await save(review);}catch(e){setError(e instanceof Error?e.message:"保存に失敗しました。");}
           }}>{removing?"削除を確定":review.result.changes.length?"日程を調整して保存":"確認して保存"}</button></div>
       </>:null}
       <div hidden={!!review}>
@@ -77,7 +80,7 @@ export function MaintenanceDialog({data,day,machine,selected,busy,close,save}:Pr
           <div className={styles.grid}>
             <label>機械<select name="machine" required defaultValue={entry.equipmentId}>{machines.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
             <label>種別<select name="kind" defaultValue={entry.kind}>{maintenanceKinds.map(k=><option key={k}>{k}</option>)}</select></label>
-            <label>開始日時<input name="start" type="datetime-local" required defaultValue={localInput(entry.start)}/></label>
+            <label>開始日時<input name="start" type="datetime-local" min={entry.id?undefined:minimum} required defaultValue={localInput(entry.start)}/></label>
             <label>終了予定日時<input name="end" type="datetime-local" disabled={open} required={!open} defaultValue={entry.end?localInput(entry.end):""}/></label>
             <label>担当者<select name="worker" required defaultValue={entry.workerId}><option value="">担当者を選択</option>{workers.map(w=><option value={w.id} key={w.id}>{w.name}</option>)}</select></label>
             <label className={styles.check}><input type="checkbox" checked={open} onChange={e=>setOpen(e.target.checked)}/>終了日時未定</label>

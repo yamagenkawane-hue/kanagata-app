@@ -10,13 +10,21 @@ export const maintenanceSchema = z.discriminatedUnion("action", [
 ]);
 export type MaintenanceChange = z.infer<typeof maintenanceSchema>;
 
-export function previewMaintenance(data:PlanData, change:MaintenanceChange) {
+export function checkStopStart(data:PlanData,change:MaintenanceChange,now:number) {
+  if(change.action==="delete")return;
+  const old=data.maintenance?.find(m=>m.id===change.id);
+  if(old && old.equipmentId===change.equipmentId && Date.parse(old.start)===Date.parse(change.start))return;
+  if(Date.parse(change.start)<now)throw new Error("現在時刻より前にメンテナンスを登録・移動できません。");
+}
+
+export function previewMaintenance(data:PlanData, change:MaintenanceChange, now=-Infinity) {
   const current=data.maintenance??[];
   const old=current.find(m=>m.id===change.id);
   if((change.action==="create")===Boolean(old))throw new Error("登録状況が変わりました。再読み込みしてください。");
   const remaining=current.filter(m=>m.id!==change.id);
   const next={...data,maintenance:remaining};
   if(change.action==="delete")return {data:next,changes:[],held:[]};
+  checkStopStart(data,change,now);
   const {equipmentId,kind,start,end,workerId,notes}=change;
   const stop:Maintenance={id:change.id,equipmentId,kind,start,end,workerId,notes};
   if(!data.equipment.some(e=>e.id===equipmentId&&e.active!==false&&!["assembly","trial"].includes(e.process)))
@@ -33,7 +41,7 @@ export function previewMaintenance(data:PlanData, change:MaintenanceChange) {
     throw new Error("作業中の予定と重なっています。先に実績を確認してください。");
   if(!end || !affected.length)return {data:next,changes:[],held:affected};
   if(affected.some(t=>t.fixed))throw new Error("固定予定と重なっています。先に固定を解除するか停止時間を変更してください。");
-  next.tasks=schedule(next,30,true);
+  next.tasks=schedule(next,30,true,now);
   const changes=next.tasks.filter((t,i)=>Date.parse(t.plannedStart)!==Date.parse(data.tasks[i].plannedStart));
   if(changes.some(t=>t.actualStart||data.logs.some(l=>l.taskId===t.id)))
     throw new Error("実績のある予定は移動できません。実績を確認してください。");

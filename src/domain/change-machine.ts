@@ -1,7 +1,7 @@
 import {checkDrop,renumber,movePriority,schedule,placeAtRequestedStart,overlaps,type PlanData} from "./planning.ts";
 import {propagateOrder} from "./reorder-tasks.ts";
 
-export function changeMachine(data:PlanData,id:string,equipmentId:string,start:string):PlanData{
+export function changeMachine(data:PlanData,id:string,equipmentId:string,start:string,minimumStart=-Infinity):PlanData{
  const source=data.tasks.find(task=>task.id===id);
  const machine=data.equipment.find(item=>item.id===equipmentId);
  if(!source||!source.equipmentId||source.status!=="pending"||source.fixed||source.actualStart||data.logs.some(log=>log.taskId===id))throw new Error("機械変更は実績のない、固定されていない未着手予定だけです。");
@@ -20,5 +20,5 @@ export function changeMachine(data:PlanData,id:string,equipmentId:string,start:s
  // a fixed booking. Reserve a genuinely free drop interval before recomputing
  // that queue, so its priority dependencies cannot push this job out of the gap.
  if(free)tasks=tasks.map(task=>task.id===id?{...placed,fixed:true,manualOverride:true}:task);
- return {...data,tasks:schedule({...data,tasks},30).map(task=>task.id===id?{...task,fixed:source.fixed,manualOverride:false}:{...task,earliestStart:data.tasks.find(old=>old.id===task.id)!.earliestStart})};
+ return {...data,tasks:schedule({...data,tasks},30,false,minimumStart).map(task=>task.id===id?{...task,fixed:source.fixed,manualOverride:false}:{...task,earliestStart:data.tasks.find(old=>old.id===task.id)!.earliestStart})};
 }
