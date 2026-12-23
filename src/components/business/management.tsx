@@ -168,7 +168,7 @@ export default function Management({initialData,role,section,productId,basePath=
            <strong>{x.name}{x.archived && "（非表示）"}{x.widthMm && x.lengthMm ? <small>{x.widthMm} × {x.lengthMm} mm</small> : null}</strong></div></td>
          <td>{x.quantity}</td><td>{x.processes.length ? x.quantity - remaining : "対象外"}</td>
          <td>{x.processes.length ? <span className={remaining > 0 ? "state-tag pending" : "state-tag done"}>{remaining}</span> : "対象外"}</td>
-         <td>{procurementNames[procurementOf(x)]}{x.processes.length ? <div className="process-tags">{x.processes.map(processTag)}</div> : <div><BomArrivalDate key={data.revision} item={x} revision={data.revision} editable={writable&&!busy} onSaved={saved=>{setData(saved);setError("");setNotice(x.name+"の入荷予定日を保存しました");}} /></div>}</td>
+         <td>{procurementNames[procurementOf(x)]}{x.processes.length ? <div className="process-tags">{x.processes.map(processTag)}</div> : <div><BomArrivalDate key={data.revision} item={x} revision={data.revision} editable={writable&&!busy} onSaved={saved=>{setData(saved);setError("");setNotice(x.name+"の入荷状況を保存しました");}} /></div>}</td>
          <td><div className="table-buttons">{buttons("bom", x)}</div></td>
        </tr>;
      })}</tbody>
