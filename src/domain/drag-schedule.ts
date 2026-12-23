@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { changeMachine } from "./change-machine.ts";
-import { schedule, taskConflicts, type PlanData } from "./planning.ts";
+import { taskConflicts, type PlanData } from "./planning.ts";
 import { reorderList } from "./reorder-list.ts";
 import { canMoveTask, resolveTimeMove } from "./reorder-tasks.ts";
-import { taskChanges } from "./task-changes.ts";
+import { scheduleChanges, taskChanges } from "./task-changes.ts";
 
 const id = z.string().uuid();
 const start = z.iso.datetime().refine(value => Date.parse(value) % 1800000 === 0);
@@ -22,13 +22,13 @@ export function applyDrag(data: PlanData, move: DragMove): PlanData {
   }
   if (move.kind === "list") return reorderList(data, move.sourceId, move.targetId, move.after);
   if (move.kind === "machine") return changeMachine(data, move.sourceId, move.equipmentId, move.start);
-  const candidate = resolveTimeMove(data, move.sourceId, move.start, move.mode, move.targetId);
-  return { ...candidate, tasks: schedule(candidate, 30) };
+  return resolveTimeMove(data, move.sourceId, move.start, move.mode, move.targetId);
 }
 
 // The browser supplies gestures only. Recalculate from the current DB snapshot on the server.
 export function replayDrags(data: PlanData, moves: DragMove[]) {
   const result = moves.reduce(applyDrag, data);
+  if (!scheduleChanges(data.tasks, result.tasks).length) return [];
   if (taskConflicts(result.tasks).length) throw new Error("設備の重複があるため保存できません。");
   const before = new Map(data.tasks.map(task => [task.id, task]));
   return result.tasks.flatMap(task => {

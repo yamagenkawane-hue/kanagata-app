@@ -52,16 +52,18 @@ test("overlapping drag offers distinct shift and swap results, preserving a dela
  const jobs=[task("a",1),task("b",2),task("c",3)];jobs.forEach((task,index)=>{task.plannedStart=at("2026-10-07",530+index*60);task.plannedEnd=at("2026-10-07",590+index*60);task.segments=[{start:task.plannedStart,end:task.plannedEnd}];});
  const data={...createDemo(),tasks:jobs,parts:jobs.map(task=>({id:task.partId,productId:"p",name:task.id,quantity:1,drawingNumber:"",processes:["machining"] as "machining"[]})),products:[{id:"p",name:"mold",customer:"",dueDate:"2026-10-20",notes:""}],equipment:[{id:"m",name:"m",process:"machining" as const}],workers:[{id:"w",name:"w"}],calendar:{"2026-10-07":true,"2026-10-08":true}};
  assert.deepEqual(moveConflicts(data,"a",at("2026-10-07",590)).map(task=>task.id),["b"]);
- const shifted=resolveTimeMove(data,"a",at("2026-10-07",590),"shift");
+ const shifted=resolveTimeMove(data,"a",at("2026-10-07",590),"shift",undefined,1);
  assert.deepEqual(order(shifted.tasks),["a","b","c"]);
  assert.equal(shifted.tasks.find(task=>task.id==="b")!.earliestStart,at("2026-10-07",650));
  assert.equal(shifted.tasks.find(task=>task.id==="c")!.earliestStart,at("2026-10-07",710));
- assert.deepEqual(schedule(shifted).map(task=>task.plannedStart),[at("2026-10-07",590),at("2026-10-07",650),at("2026-10-07",710)]);
- const swapped=schedule(resolveTimeMove(data,"a",at("2026-10-07",590),"swap","b"));
+ assert.deepEqual(shifted.tasks.map(task=>task.plannedStart),[at("2026-10-07",590),at("2026-10-07",650),at("2026-10-07",710)]);
+ const swapped=resolveTimeMove(data,"a",at("2026-10-07",590),"swap","b",1).tasks;
  assert.deepEqual(order(swapped),["b","a","c"]);assert.equal(swapped.find(task=>task.id==="b")!.plannedStart,at("2026-10-07",530));
  const fixed={...data,tasks:jobs.map(task=>task.id==="b"?{...task,fixed:true}:task)};
  assert.throws(()=>resolveTimeMove(fixed,"a",at("2026-10-07",590),"swap","b"));
- assert.deepEqual(resolveTimeMove(fixed,"a",at("2026-10-07",590),"shift").tasks.find(task=>task.id==="b"),fixed.tasks[1]);
+ const snapshot=structuredClone(fixed);
+ assert.throws(()=>resolveTimeMove(fixed,"a",at("2026-10-07",590),"shift"),/固定予定/);
+ assert.deepEqual(fixed,snapshot);
 });
 
 test("free-time drag preserves SB and DB starts instead of shifting all following plates",()=>{
@@ -70,7 +72,7 @@ test("free-time drag preserves SB and DB starts instead of shifting all followin
  const data={...createDemo(),tasks:jobs,parts:jobs.map(job=>({id:job.partId,productId:"p",name:job.id,quantity:1,drawingNumber:"",processes:["machining"]})),equipment:[{id:"m",name:"m",process:"machining"}],workers:[{id:"w",name:"w"}],calendar:{"2026-10-07":true,"2026-10-08":true}};
  const original=structuredClone(data);
  for(const start of [at("2026-10-07",570),at("2026-10-08",540)]){
-  const result=schedule(resolveTimeMove(data,"PB",start,"move"),30);
+  const result=resolveTimeMove(data,"PB",start,"move").tasks;
   assert.equal(result.find(job=>job.id==="PB")!.plannedStart,start);
   for(const id of ["SB","DB"])assert.equal(result.find(job=>job.id===id)!.plannedStart,jobs.find(job=>job.id===id)!.plannedStart);
  }
@@ -83,7 +85,7 @@ test("moving DB onto PB earlier inserts DB before PB instead of restoring its ol
  const data={...createDemo(),tasks:jobs,parts:jobs.map(job=>({id:job.partId,productId:"p",name:job.id,quantity:1,drawingNumber:"",processes:["machining"]})),equipment:[{id:"m",name:"m",process:"machining"}],workers:[{id:"w",name:"w"}],calendar:{"2026-10-07":true,"2026-10-08":true}};
  const original=structuredClone(data);
  assert.deepEqual(moveConflicts(data,"DB",jobs[0].plannedStart).map(job=>job.id),["PB"]);
- const result=schedule(resolveTimeMove(data,"DB",jobs[0].plannedStart,"shift"),30);
+ const result=resolveTimeMove(data,"DB",jobs[0].plannedStart,"shift").tasks;
  assert.deepEqual(order(result),["DB","PB","SB"]);
  assert.equal(result.find(job=>job.id==="DB")!.plannedStart,jobs[0].plannedStart);
  assert.equal(result.find(job=>job.id==="PB")!.plannedStart,at("2026-10-07",600));

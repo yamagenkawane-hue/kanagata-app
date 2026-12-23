@@ -1,4 +1,4 @@
-import { localInput, movePriority, placeAtRequestedStart, processCatalog, type PlanData, type Task } from "./planning.ts";
+import { localInput, movePriority, placeAtRequestedStart, processCatalog, schedule, type PlanData, type Task } from "./planning.ts";
 import { checkMachineStart } from "./available-starts.ts";
 
 export function canReorderTask(task:Task):boolean {
@@ -23,14 +23,22 @@ export function moveConflicts(data:PlanData,sourceId:string,start:string):Task[]
  return inspectMove(data,sourceId,start)?.conflicts??[];
 }
 
-export function resolveTimeMove(data:PlanData,sourceId:string,start:string,mode:"move"|"shift"|"swap",targetId?:string):PlanData {
+export function resolveTimeMove(data:PlanData,sourceId:string,start:string,mode:"move"|"shift"|"swap",targetId?:string,step:1|30=30):PlanData {
  const source=data.tasks.find(task=>task.id===sourceId);
  if(!source||!canMoveTask(source))throw new Error("移動できるのは固定されていない未着手の予定です。");
  const placed=placeAtRequestedStart({...source,earliestStart:start},data.calendar);
  if(mode==="move" || (mode==="shift" && Date.parse(placed.plannedStart)<Date.parse(source.plannedStart))){
-  // Preserve existing start times; only dependencies/conflicts may delay other jobs.
-  const anchored={...data,tasks:data.tasks.map(task=>task.id!==sourceId&&canMoveTask(task)&&task.plannedStart?{...task,earliestStart:new Date(Math.max(Date.parse(task.earliestStart),Date.parse(task.plannedStart))).toISOString()}:task)};
-  return moveTaskInTime(anchored,sourceId,start);
+  const moved=moveTaskInTime(data,sourceId,start);
+  // The lower bound prevents unrelated jobs moving earlier during this calculation only.
+  const originalStarts=new Map<string,string>();
+  const anchored=moved.tasks.map(task=>{
+   if(task.id===sourceId||!canMoveTask(task)||!(Date.parse(task.earliestStart)<Date.parse(task.plannedStart)))return task;
+   originalStarts.set(task.id,task.earliestStart);
+   return {...task,earliestStart:task.plannedStart};
+  });
+  const tasks=schedule({...moved,tasks:anchored},step);
+  for(const task of tasks)task.earliestStart=originalStarts.get(task.id)??task.earliestStart;
+  return {...moved,tasks};
  }
  let tasks:Task[];
  if(mode==="swap"){
@@ -41,7 +49,7 @@ export function resolveTimeMove(data:PlanData,sourceId:string,start:string,mode:
   const delta=Date.parse(placed.plannedStart)-Date.parse(source.plannedStart);
   tasks=data.tasks.map(task=>task.id===sourceId?placed:source.equipmentId&&task.equipmentId===source.equipmentId&&task.priority>source.priority&&canMoveTask(task)?{...task,earliestStart:new Date(Date.parse(task.plannedStart)+delta).toISOString()}:task);
  }
- return {...data,tasks:propagateOrder(data,tasks,sourceId)};
+ return {...data,tasks:schedule({...data,tasks:propagateOrder(data,tasks,sourceId)},step)};
 }
 
 // Keep unrelated machine jobs in their slots while rearranging the matching
