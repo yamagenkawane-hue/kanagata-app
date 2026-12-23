@@ -20,7 +20,7 @@ export default function BomFields({ row, products, items, categories = DEFAULT_B
   const options = availableBomNames(names, items, productId, categoryId, kind, row.id);
   const legacyName = Boolean(row.id) && categoryId === originalCategoryId && row.name === name && name && !options.includes(name);
   return <>
-    {!row.id&&<label className="checkbox"><input name="standardPlates" type="checkbox" checked={bulk} disabled={!plateCategory} onChange={event=>{setBulk(event.target.checked);if(event.target.checked&&plateCategory){setCategoryId(plateCategory.id);setName("");}}} />プレート一括登録（PB・PP・SB・SP・DB1・DP）</label>}
+    {!row.id&&<label className="checkbox"><input name="standardPlates" type="checkbox" checked={bulk} disabled={!plateCategory} onChange={event=>{setBulk(event.target.checked);if(event.target.checked&&plateCategory){setCategoryId(plateCategory.id);setName("");}}} />プレート一括登録（PB・PP・SB・SP・DB1・DP・DS1・DS2）</label>}
     {bulk&&<input type="hidden" name="categoryId" value={categoryId} />}
     <label>区分<select disabled={bulk} name="categoryId" value={categoryId} required onChange={event => { setCategoryId(event.target.value); setName(""); }}><option value="">区分を選択</option>{categories.filter(category => category.active || (Boolean(row.id) && category.id === originalCategoryId)).map(category => <option key={category.id} value={category.id}>{category.name}{!category.active && "（停止中）"}</option>)}</select></label>
     <input type="hidden" name="kind" value={kind} />
@@ -30,7 +30,7 @@ export default function BomFields({ row, products, items, categories = DEFAULT_B
     {row.id && <input type="hidden" name="productId" value={productId} />}
     {bulk&&<div className="form-row" key={productId}><label>幅（mm）<input name="widthMm" type="number" min="0.1" max="10000" step="0.1" defaultValue={products.find(product=>product.id===productId)?.plateWidthMm??""} required /></label><label>長さ（mm）<input name="lengthMm" type="number" min="0.1" max="10000" step="0.1" defaultValue={products.find(product=>product.id===productId)?.plateLengthMm??""} required /></label></div>}
     {kind==="plate"&&!bulk&&<PlateSizeFields key={`${productId}-${categoryId}-${name}`} row={row} product={products.find(product=>product.id===productId)} name={name} />}
-    {bulk&&<p className="help-text">各1枚、マシニング・自動研磨・ワイヤーの3工程で登録します。登録済みの同名プレートは追加しません。共通サイズは既存の共通寸法対象にも反映します。数量・個別サイズは登録後に編集できます。</p>}
+    {bulk&&<p className="help-text">各1枚、マシニング・自動研磨・ワイヤーの3工程で登録します。登録済みの同名プレートは追加しません。共通サイズは既存の共通寸法対象にも反映します。数量・個別サイズは登録後に編集できます。DS1・DS2は長さを共通のまま、幅だけ変更できます。</p>}
     {!bulk&&<label>必要数量<input name="quantity" type="number" min={1} defaultValue={row.quantity ?? 1} required /></label>}
     {!bulk&&<label>調達区分<select name="procurement" value={procurement} onChange={e=>setProcurement(e.target.value)} required>
       <option value="" disabled>調達区分を選択</option><option value="internal">社内加工</option><option value="purchase">購入品</option><option value="outsource">外注品</option>
