@@ -95,7 +95,7 @@ export function AppHeader({ basePath, database = basePath !== "/demo", role, onR
         <span role="tooltip" className="account-tooltip">{identity}</span>
       </>}>
         <strong>{identity}</strong>
-        {role === "admin" && account?.hosted && <Link href="/workspace/history">操作履歴</Link>}
+        {account?.hosted && <Link href="/workspace/history" prefetch={false}>操作履歴</Link>}
         <Link href={basePath+"/bom-names"}>BOM名称リスト</Link>
         {database ? <><Link href="/workspace/readiness">運用確認</Link><LogoutButton/></> : <Link href="/login">ログイン</Link>}
       </Dropdown>

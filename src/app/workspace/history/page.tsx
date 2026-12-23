@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountProvider, AppHeader } from "@/components/planning/board-header";
 import { businessContext, BusinessError } from "@/lib/business/server";
+import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { localInput, PROCESSES } from "@/domain/planning";
 import styles from "./history.module.css";
 
@@ -49,11 +50,14 @@ export default async function History({searchParams}:{searchParams:Promise<{page
     if (cause instanceof BusinessError && cause.status===401) redirect("/login");
     throw cause;
   });
-  if (context.role !== "admin" || !context.hosted) redirect("/workspace");
+  if (process.env.DATABASE_URL || (context.role !== "admin" && context.role !== "operator")) redirect("/workspace");
   const requested = Number((await searchParams).page);
   const page = Number.isSafeInteger(requested) && requested>0 && requested<=1000000 ? requested : 1;
   const offset = (page-1)*pageSize;
-  const db = context.hosted;
+  // businessContext validates both name and password sessions. Operators have no
+  // direct DB access to change_logs. Keep this read limited to the history page.
+  const db = context.role === "operator" ? createSupabaseAdmin() : context.hosted;
+  if (!db) redirect("/workspace");
   const [logs,people,machines,products,categoriesList] = await Promise.all([
     db.from("change_logs").select("id,created_at,entity_type,before_data,after_data")
       .like("entity_type","history:%").order("created_at",{ascending:false}).order("id",{ascending:false}).range(offset,offset+pageSize),
@@ -65,10 +69,10 @@ export default async function History({searchParams}:{searchParams:Promise<{page
   for (const item of [...machines.data??[],...products.data??[],...categoriesList.data??[]]) names.set(item.id,item.name);
   const rows = (logs.data??[]) as Entry[];
   return <AccountProvider name={context.name} hosted>
-    <AppHeader role="admin" basePath="/workspace" active="/history"/>
+    <AppHeader role={context.role} basePath="/workspace" active="/history"/>
     <main className={`management-page ${styles.history}`}>
       <div className="page-heading"><h1>操作履歴</h1><Link className="button" href="/workspace">← ガントへ戻る</Link></div>
-      <p>履歴機能の追加後に保存された操作を、新しい順に表示します。日時は日本時間です。</p>
+      <p>履歴機能の追加後に保存された全員の操作を、新しい順に表示します。日時は日本時間です。</p>
       {logs.error ? <p role="alert">履歴を取得できませんでした。再読み込みしてください。</p> :
         <table className="management-table"><thead><tr>
           <th>日時</th><th>操作者</th><th>操作</th><th>対象</th><th>内容</th>
