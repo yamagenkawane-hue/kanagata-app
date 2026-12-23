@@ -10,6 +10,7 @@ import { processCatalog } from "@/domain/planning";
 export default async function WorkspaceScreen({section=[],productQuery}:{section?:string[];productQuery?:string}){
  let context;
  try{context=await businessContext();}catch(cause){if(cause instanceof BusinessError&&cause.status===401)redirect("/login");return <main className="login-screen"><section className="login-card"><h1>業務アカウントの設定が必要です</h1><p>{cause instanceof Error?cause.message:"接続できませんでした"}</p><Link className="button" href="/login">ログインへ</Link><Link className="demo-link" href="/demo">確認用デモ</Link></section></main>;}
+ if(section[0]==="calendar" && context.role!=="admin") redirect("/workspace");
  return <AccountProvider name={context.name} hosted={!process.env.DATABASE_URL}>
    <Content context={context} section={section} productQuery={productQuery} />
  </AccountProvider>;

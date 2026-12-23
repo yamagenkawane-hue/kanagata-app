@@ -84,7 +84,7 @@ export function AppHeader({ basePath, database = basePath !== "/demo", role, onR
   return (
     <header className="board-header">
       <Link className="board-logo" href={basePath}><i aria-hidden="true">K</i>KPLAN</Link>
-      <nav aria-label="業務メニュー">{navigation.map(([label, path]) =>
+      <nav aria-label="業務メニュー">{navigation.filter(([, path]) => path !== "/calendar" || role === "admin").map(([label, path]) =>
         <Link key={path} href={basePath + path} aria-current={path === active ? "page" : undefined}>{label}</Link>
       )}</nav>
       {!database && onRoleChange && <select aria-label="デモの操作権限" value={role}

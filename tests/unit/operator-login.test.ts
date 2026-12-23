@@ -129,11 +129,21 @@ test("名前ログインの権限、セッション失効、役割変更の制�
     await request("logout");
     await assert.rejects(request("member"),/Invalid session/);
     await request("login",operator);
-    await db.exec("reset role; begin");
+    await db.exec("reset role");
+    await db.exec("begin");
     await request("read");
     assert.equal((await db.query<{r:string}>("select app_private.member_role() as r")).rows[0].r,"operator");
-    await db.exec("commit");
+    // Name login remains operator-only even after the profile was promoted.
+    const day = "2040-05-01";
+    const revision = (await db.query<{revision:string}>("select revision from public.schedule_state where id=true")).rows[0].revision;
+    const setWorkingDay = () => db.query("select public.manage_entity('calendar',$1,$2)",[{days:[{date:day,working:true}]},revision]);
+    await assert.rejects(setWorkingDay,/管理者/);
+    await db.exec("rollback");
     await db.query("update public.profiles set is_active=false where user_id=$1",[operator]);
     await assert.rejects(request("read"),/Invalid session/);
+
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[admin]);
+    await setWorkingDay();
+    assert.deepEqual((await db.query("select is_working from public.calendar_days where date=$1",[day])).rows,[{is_working:true}]);
   } finally { await db.close(); }
 });
